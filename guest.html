@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nidham talk">
+  <meta name="theme-color" content="#000000">
+  <title>Nidham - talk with me</title>
+  <!-- Guest page of a Nidham conversation (conversation v2, 25 Nov 2026). Opened from the QR code of the deaf user.
+       No account, no install: an anonymous sign-in that can ONLY join the room of this link (room:<id>, migration 005).
+       The room id is in the #fragment, so it is never sent to the web server. Nothing is saved in the cloud. -->
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #000; color: #fff; font-family: system-ui, "Segoe UI", Arial, "Noto Naskh Arabic", sans-serif;
+           min-height: 100vh; display: flex; flex-direction: column; }
+    header { padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-bottom: 1px solid #333; }
+    header b { font-size: 18px; }
+    #st { color: #aaa; font-size: 14px; }
+    #st.ok { color: #6f6; } #st.bad { color: #f66; }
+    #place { color: #9cf; font-size: 18px; }
+    main { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px 14px; min-height: 40vh; }
+    #words div { font-size: 34px; font-weight: bold; line-height: 1.2; word-break: break-word; }
+    #words div.old { font-size: 20px; font-weight: normal; opacity: .7; }
+    #words .x { text-decoration: line-through; opacity: .45; }
+    #hint { color: #888; font-size: 16px; }
+    section { border-top: 1px solid #333; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select { font: inherit; font-size: 17px; padding: 10px 14px; background: #1b1b1b; color: #fff; border: 1px solid #555; border-radius: 6px; }
+    button.go { background: #0b3d16; border-color: #2a8; font-weight: bold; flex: 1; min-width: 160px; }
+    button.go.on { background: #3d0b0b; border-color: #a33; }
+    button:disabled { opacity: .5; }
+    #mine { color: #ccc; font-size: 18px; min-height: 1.3em; }
+    #part { color: #888; font-style: italic; }
+    .note { color: #999; font-size: 13px; }
+    .warn { color: #fc6; font-size: 13px; }
+    #prog { height: 10px; border: 1px solid #555; } #prog[hidden] { display: none; } #prog i { display: block; height: 100%; width: 0; background: #4a8; }
+    #ended { font-size: 22px; color: #fc6; padding: 20px 14px; } #ended[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <b>Talk with me</b> <span id="place"></span> <span id="st">connecting...</span>
+  </header>
+  <main aria-live="polite">
+    <div id="hint">My words appear here and are read aloud. Use earphones if you like. Speak to me: what you say appears on my phone.</div>
+    <div id="words" dir="auto"></div>
+  </main>
+  <div id="ended" hidden>The conversation has ended. Thank you.</div>
+  <section id="talk">
+    <div class="row">
+      <button type="button" class="go" id="go" disabled>Start speaking</button>
+      <button type="button" id="mute">Mute voice</button>
+    </div>
+    <div class="row">
+      <label>I speak <select id="lang" aria-label="Language you speak">
+        <option value="en">English</option><option value="ar">Arabic</option><option value="aeb">Tunisian (darija)</option><option value="fr">French</option>
+      </select></label>
+      <label>Speech to text <select id="eng" aria-label="Speech to text engine">
+        <option value="browser">This browser (fast)</option>
+        <option value="whisper">Whisper on this phone (private)</option>
+        <option value="online">Online (Nidham server)</option>
+      </select></label>
+    </div>
+    <div class="note" id="engNote"></div>
+    <div id="prog" hidden><i id="progBar"></i></div>
+    <div id="mine" dir="auto"></div><div id="part" dir="auto"></div>
+    <div class="note" id="home"></div>
+  </section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
+<script src="nidham_conv.js?v=2"></script>
+<script src="nidham_captions.js?v=8"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const SUPABASE_URL = 'https://npvekcxlmspnbcaivzox.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_tDt9adgiL2UFHHzLsrMjVQ_TMj4LBLz';    // public by design; the database rules protect the data
+  const NC = window.NidhamConv, C = window.NidhamCaptions, Voice = NC.Voice;
+  const rid = (location.hash.match(/[#&]r=([A-Za-z0-9_-]+)/) || [])[1] || '';
+  const st = (t, c) => { $('st').textContent = t; $('st').className = c || ''; };
+  const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let sb = null, ch = null, ok = false, ended = false, words = [], capId = 1, on = false;
+
+  /* ---------- the deaf user's words ---------- */
+  function paint() {
+    const el = $('words'); el.innerHTML = '';
+    words.slice(-4).forEach((w, j, a) => { const d = document.createElement('div'); d.textContent = w.text; d.className = (j < a.length - 1 ? 'old' : '') + (w.struck ? ' x' : ''); el.appendChild(d); });
+    $('hint').hidden = words.length > 0;
+  }
+  const speakLang = () => ({ en: 'en-US', ar: 'ar-SA', aeb: 'ar-TN', fr: 'fr-FR' })[$('lang').value];
+  function onMsg(raw) {
+    const m = NC.checkMsg(raw); if (!m) return;
+    if (m.kind === 'word') { if (!words.some(w => w.id === m.id)) { words.push({ id: m.id, text: m.text, struck: false }); words = words.slice(-100); paint(); Voice.speak(m.text, speakLang(), m.id); if (navigator.vibrate) navigator.vibrate(40); } if (m.place) $('place').textContent = m.place; }
+    else if (m.kind === 'cancel') { const w = m.id !== null ? words.find(x => x.id === m.id) : [...words].reverse().find(x => !x.struck); if (w) { w.struck = true; paint(); Voice.drop(w.id); } }
+    else if (m.kind === 'place') $('place').textContent = m.place;
+    else if (m.kind === 'sync') { words = m.words; paint(); if (m.place) $('place').textContent = m.place; }
+    else if (m.kind === 'end') end();
+  }
+  function send(o) { if (ok && ch) ch.send({ type: 'broadcast', event: 'conv', payload: Object.assign({ v: 1, wall_ms: Date.now() }, o) }); }
+  function end() {
+    ended = true; ok = false; stopMic(); Voice.stop();
+    $('ended').hidden = false; $('talk').hidden = true; st('ended', 'bad');
+    if (ch && sb) sb.removeChannel(ch).catch(() => {});
+  }
+
+  /* ---------- join the room (anonymous sign-in, only this room) ---------- */
+  async function join() {
+    if (!NC.ROOM_RE.test(rid)) { st('this link is not complete - scan the code again', 'bad'); return; }
+    if (!window.supabase) { st('could not load (no internet?)', 'bad'); return; }
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'nidham-guest' } });   // never the website's own login
+    let { data } = await sb.auth.getSession();
+    if (!data.session) {
+      const r = await sb.auth.signInAnonymously();
+      if (r.error) { st('could not connect: ' + r.error.message, 'bad'); return; }
+      data = { session: r.data.session };
+    }
+    sb.realtime.setAuth(data.session.access_token);
+    sb.auth.onAuthStateChange((ev, s) => { if (ev === 'TOKEN_REFRESHED' && s) sb.realtime.setAuth(s.access_token); });
+    ch = sb.channel('room:' + rid, { config: { private: true, broadcast: { self: false } } })
+      .on('broadcast', { event: 'conv' }, m => onMsg(m.payload))
+      .subscribe((s, err) => {
+        if (ended) return;
+        ok = s === 'SUBSCRIBED';
+        if (ok) { st('connected', 'ok'); send({ kind: 'hello' }); $('go').disabled = false; }
+        else if (s === 'CHANNEL_ERROR') { st('this conversation link is closed', 'bad'); $('go').disabled = true; }
+        else if (s === 'CLOSED' || s === 'TIMED_OUT') st('connection lost - trying again...', 'bad');
+      });
+    if (C) C.setCloud({ url: SUPABASE_URL + '/functions/v1/captions', key: SUPABASE_ANON_KEY, room: rid,
+                       token: async () => ((await sb.auth.getSession()).data.session || {}).access_token || '' });
+  }
+  addEventListener('pagehide', () => send({ kind: 'bye' }));
+
+  /* ---------- speech to text: the browser's own (default), Whisper on the phone, or online ---------- */
+  const WSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  function engNote() {
+    const e = $('eng').value;
+    $('engNote').className = 'note';
+    if (e === 'browser') {
+      if (!WSR) { $('engNote').className = 'warn'; $('engNote').textContent = 'This browser has no speech recognition. Choose Whisper (private, one download) or Online.'; }
+      else $('engNote').textContent = 'Starts at once, no download. Your voice is sent to the company of this browser (for example Google or Apple) to be turned into text.';
+    } else if (e === 'whisper') $('engNote').textContent = 'Your voice stays on this phone. The first time it downloads a speech model (checking the size...).';
+    else $('engNote').textContent = 'Your voice goes to the Nidham server and a speech service (OpenAI). Needs internet.';
+    if (e === 'whisper' && C) C.plan('base').then(p => { if ($('eng').value === 'whisper') $('engNote').textContent = p.cached
+      ? 'Your voice stays on this phone. The model is already here: no download.'
+      : `Your voice stays on this phone. First time: download of about ${Math.round(p.mb + p.runtimeMb)} MB (use Wi-Fi), then it works offline.`; }).catch(() => {});
+  }
+  function line(text, final) {
+    text = NC.clean(text, 400); if (!text && final) return;
+    if (final) { $('mine').textContent = text; $('part').textContent = ''; send({ kind: 'cap', id: capId++, text, final: true }); }
+    else { $('part').textContent = text; send({ kind: 'cap', id: capId, text, final: false }); }
+  }
+  function startBrowser() {
+    rec = new WSR();
+    rec.lang = speakLang(); rec.continuous = true; rec.interimResults = true;
+    let lastPart = 0;
+    rec.onresult = e => {
+      let part = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) line(r[0].transcript, true); else part += r[0].transcript;
+      }
+      if (part && performance.now() - lastPart > 300) { lastPart = performance.now(); line(part, false); }
+    };
+    rec.onerror = e => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      $('engNote').className = 'warn';
+      $('engNote').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked: allow it for this page, then press Start again.'
+        : e.error === 'network' ? 'The browser speech service is not reachable. Choose Whisper (works offline after one download).' : 'Speech recognition: ' + e.error;
+      if (e.error !== 'network') return; stopMic();
+    };
+    rec.onend = () => { if (on && rec) { try { rec.start(); } catch (e) {} } };   // the browser stops after a silence: go on
+    rec.start();
+  }
+  if (C) C.on(ev => {
+    if (!on || $('eng').value === 'browser') return;
+    if (ev.type === 'partial') line(ev.text, false);
+    else if (ev.type === 'line') line(ev.text, true);
+    else if (ev.type === 'progress') { $('prog').hidden = false; $('progBar').style.width = Math.min(100, ev.pct || 0) + '%'; }
+    else if (ev.type === 'info') $('engNote').textContent = ev.msg;
+  });
+  async function startMic() {
+    const e = $('eng').value, g = $('go');
+    g.disabled = true;
+    try {
+      if (e === 'browser') {
+        if (!WSR) { $('eng').value = C ? 'whisper' : 'online'; engNote(); return; }
+        startBrowser();
+      } else {
+        if (!C) throw new Error('nidham_captions.js did not load');
+        const m = e === 'online' ? 'online' : 'base';
+        if (!(C.ready && C.model === m)) { g.textContent = 'Loading...'; await C.load(m); $('prog').hidden = true; }
+        C.setTarget('same');
+        const err = await C.start($('lang').value);
+        if (err) throw new Error(err + ' - allow the microphone and try again');
+      }
+      on = true; g.textContent = 'Stop speaking'; g.classList.add('on');
+    } catch (x) { $('engNote').className = 'warn'; $('engNote').textContent = x.message; $('prog').hidden = true; g.textContent = 'Start speaking'; }
+    finally { g.disabled = !ok || ended; }
+  }
+  function stopMic() {
+    on = false;
+    if (rec) { const r = rec; rec = null; try { r.stop(); } catch (e) {} }
+    if (C) C.stop();
+    $('go').textContent = 'Start speaking'; $('go').classList.remove('on'); $('part').textContent = '';
+  }
+  $('go').onclick = () => (on ? stopMic() : startMic());
+  $('eng').value = pref('guestEng', WSR ? 'browser' : 'whisper'); $('lang').value = pref('guestLang', 'en');
+  $('eng').onchange = () => { save('guestEng', $('eng').value); if (on) stopMic(); engNote(); };
+  $('lang').onchange = () => { save('guestLang', $('lang').value); if (C) C.setLang($('lang').value); if (on) { stopMic(); startMic(); } };
+  const showMute = () => { $('mute').textContent = Voice.muted ? 'Voice is OFF - turn on' : 'Mute voice'; };
+  $('mute').onclick = () => { Voice.setMuted(!Voice.muted); showMute(); };
+  showMute(); engNote();
+  $('home').textContent = 'Saved contact? Add this page to your home screen (browser menu, "Add to Home screen") to talk again with one tap.';
+  window.NidhamGuest = { onMsg, get words() { return words; } };   // for tests
+  join();
+})();
+</script>
+</body>
+</html>

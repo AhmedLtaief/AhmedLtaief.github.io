@@ -26,7 +26,7 @@
 (() => {
   const SRC = document.currentScript && document.currentScript.src;
   const SR = 16000, FRAME = 1600;                         // 100 ms frames at 16 kHz
-  const PAUSE_MS = 700, MAX_SEG_S = 12, MIN_SPEECH_MS = 300, PARTIAL_MS = 1000, PREROLL = 3;
+  const PAUSE_MS = 700, MAX_SEG_S = 12, MIN_SPEECH_MS = 300, PARTIAL_MS = 500, PREROLL = 3;   // 23 Nov: partial every 0.5 s (was 1 s) so subtitles type along
 
   const LANGS = [
     { code: 'en', whisper: 'english', label: 'English' },
@@ -60,12 +60,17 @@
   /* ---------- device + size ---------- */
   let gpuInfo = null;
   async function gpu() {
-    if (gpuInfo) return gpuInfo;
+    // remember only a YES: right after the page opens the browser can say 'no graphics chip' once (seen 22 Nov),
+    // so a 'no' is asked again (3 tries) instead of being kept for the whole visit
+    if (gpuInfo && gpuInfo.ok) return gpuInfo;
     gpuInfo = { ok: false, f16: false };
-    try {
-      const a = navigator.gpu && await navigator.gpu.requestAdapter();
-      if (a) gpuInfo = { ok: true, f16: a.features.has('shader-f16') };
-    } catch (e) {}
+    for (let i = 0; i < 3 && navigator.gpu; i++) {
+      try {
+        const a = await navigator.gpu.requestAdapter();
+        if (a) { gpuInfo = { ok: true, f16: a.features.has('shader-f16') }; break; }
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 300));
+    }
     return gpuInfo;
   }
   function dtypeFor(dev, f16, m) {
@@ -151,7 +156,9 @@
     { code: 'aeb', label: 'Tunisian darija (online mode only)', note: 'Only the Online mode writes darija. Offline modes give standard Arabic.' },
   ];
   const MT_MB = 113;                                      // encoder 51.8 + decoder 59.1 + tokenizer, per language pair (q8)
-  let target = 'same', mtWorker = null, mtLoaded = new Set(), mtPending = new Map(), mtLoading = null;
+  // one translation worker PER target language (23 Nov): French and Arabic are translated at the same time, not one after the other
+  let target = 'same', mtWorkers = {}, mtLoaded = new Set(), mtPending = new Map(), mtLoading = null;
+  const mtKey = (to, model) => baseLang(to) + '|' + model;
   const baseLang = c => c === 'aeb' ? 'ar' : c;
   function route(from, to) {
     from = baseLang(from); to = to && baseLang(to);
@@ -169,9 +176,9 @@
   }
   async function planMt(from, to) {                       // size BEFORE downloading
     const steps = route(from, to), miss = [];
-    for (const st of steps) if (!mtLoaded.has(st.model) && !(await mtCached(st.model))) miss.push(st.model);
+    for (const st of steps) if (!mtLoaded.has(mtKey(to, st.model)) && !(await mtCached(st.model))) miss.push(st.model);
     return { steps: steps.length, viaEnglish: steps.length === 2, mb: miss.length * MT_MB, cached: miss.length === 0,
-             ready: steps.every(st => mtLoaded.has(st.model)) };
+             ready: steps.every(st => mtLoaded.has(mtKey(to, st.model))) };
   }
   function mtNewWorker() {
     const w = new Worker(new URL('nidham_captions_worker.js?v=5', SRC || location.href), { type: 'module' });
@@ -188,12 +195,12 @@
     mtLoading = (async () => {
       const t0 = performance.now();
       for (const st of route(from, to)) {
-        if (mtLoaded.has(st.model)) continue;
-        if (!mtWorker) mtWorker = mtNewWorker();
+        const k = mtKey(to, st.model), w = mtWorkers[baseLang(to)] || (mtWorkers[baseLang(to)] = mtNewWorker());
+        if (mtLoaded.has(k)) continue;
         emit({ type: 'info', msg: 'loading translation ' + st.model.split('/')[1] });
-        const r = await new Promise(res => { mtPending.set('L' + st.model, res); mtWorker.postMessage({ type: 'loadMt', model: st.model }); });
+        const r = await new Promise(res => { mtPending.set('L' + st.model, res); w.postMessage({ type: 'loadMt', model: st.model }); });
         if (r.error) throw new Error(r.error);
-        mtLoaded.add(st.model);
+        mtLoaded.add(k);
       }
       return { ms: Math.round(performance.now() - t0) };
     })();
@@ -203,8 +210,8 @@
   async function translate(text, from, to) {              // -> {text, ms} ; text unchanged when no translation is needed
     const steps = route(from, to);
     if (!steps.length) return { text, ms: 0 };
-    if (!steps.every(st => mtLoaded.has(st.model))) throw new Error('translation model not loaded');
-    const r = await new Promise(res => { const id = 'T' + mtNext++; mtPending.set(id, res); mtWorker.postMessage({ type: 'mt', id, steps, text }); });
+    if (!steps.every(st => mtLoaded.has(mtKey(to, st.model)))) throw new Error('translation model not loaded');
+    const r = await new Promise(res => { const id = 'T' + mtNext++; mtPending.set(id, res); mtWorkers[baseLang(to)].postMessage({ type: 'mt', id, steps, text }); });
     if (r.error) throw new Error(r.error);
     return { text: r.text, ms: r.ms };
   }
@@ -239,7 +246,7 @@
       const rest = seg.frames.slice(best + 1);
       endSeg(best + 1);
       seg = { frames: rest, speech: rest.length, quiet: 0, t0: performance.now() };
-    } else if (model !== 'online' && performance.now() - lastPartial > PARTIAL_MS && seg.frames.length >= 10 && seg.quiet < 2) pump(true);   // no partial once a pause starts: the final line would wait for it
+    } else if (model !== 'online' && performance.now() - lastPartial > PARTIAL_MS && seg.frames.length >= 8 && seg.quiet < 2) pump(true);   // no partial once a pause starts: the final line would wait for it
   }
   function join(frames) {
     const a = new Float32Array(frames.length * FRAME);
@@ -263,7 +270,7 @@
         if (r.type === 'error') emit({ type: 'info', msg: 'whisper: ' + r.msg });
         partialText = ''; emit({ type: 'partial', text: '' });
         if (text) {
-          const id = lineId++, steps = route(lang.code, target), can = steps.length > 0 && steps.every(st => mtLoaded.has(st.model));
+          const id = lineId++, steps = route(lang.code, target), can = steps.length > 0 && steps.every(st => mtLoaded.has(mtKey(target, st.model)));
           emit({ type: 'line', id, text, ms: r.ms, sec: +(r.sec || 0).toFixed(1), lag: Math.round(performance.now() - f.tEnd), lang: lang.code,
                  translating: can, to: steps.length ? target : '' });
           if (can) {
@@ -287,7 +294,7 @@
      The server sends the audio to a speech service and the text to Claude, which translates the MEANING
      (slang, idioms, Tunisian darija). Needs internet and a logged-in user. */
   let cloud = null, recent = [];
-  function setCloud(c) { cloud = c && c.url ? c : null; }   // {url, key, token: string | () => Promise<string>}
+  function setCloud(c) { cloud = c && c.url ? c : null; }   // {url, key, token: string | () => Promise<string>, room?}
   function wav(a) {                                       // Float32 16 kHz -> 16-bit PCM WAV
     const b = new ArrayBuffer(44 + a.length * 2), v = new DataView(b);
     const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -305,6 +312,7 @@
       const fd = new FormData();
       fd.append('audio', wav(f.audio), 'speech.wav'); fd.append('lang', from); fd.append('to', to);
       fd.append('prev', recent.slice(-3).join(' | '));
+      if (cloud.room) fd.append('room', cloud.room);         // guest page: the open room it holds the link of
       const res = await fetch(cloud.url, { method: 'POST', body: fd, headers: { Authorization: 'Bearer ' + tok, apikey: cloud.key || '' } });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || j.error) throw new Error(j.error || ('server ' + res.status));

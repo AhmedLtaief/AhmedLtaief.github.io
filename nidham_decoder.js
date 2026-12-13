@@ -4,7 +4,9 @@
    Checked against the Python spec on real runs: nidham_desktop/tests/test_js_decoder.py (runs this file in Node).
    Use:  const m = NidhamDecoder.loadModel(arrayBuffer);  const f = new NidhamDecoder.Front(m);
          events = f.push2k([emg1, emg2, emg3], [gx, gy, gz])   (2 kHz rows; or f.push1k(...) for 1 kHz rows)
-         each event: {name:'PINCH_UP', key:'PAGE_UP', k, mod, conf}  */
+         each event: {name:'PINCH_UP', key:'PAGE_UP', k, mod, conf}
+   Cancel (25 Nov 2026): set f.cancel = new NidhamCancel.Detector({...}) and push1k also returns
+         {name:'CANCEL', k:-1, kind:'cancel', method:'fist'|'shake'}  (k < 0: not a command)  */
 (function (root) {
   'use strict';
   const KEYNAMES = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'ENTER', 'BACK_SPACE', 'PAGE_UP', 'PAGE_DOWN', 'HOME', 'END', 'SPACE',
@@ -232,14 +234,21 @@
       return this.push1k(a.map((v, m) => (v + emg[m]) / 2), gyro);
     }
     push1k(emg, gyro) {
-      this.G.push([gyro[0] - this.bias[0], gyro[1] - this.bias[1], gyro[2] - this.bias[2]]);
-      this.E.push(this.env.map((en, m) => en.push(emg[m])));
-      if (this.G.length < this.chunk) return [];
+      const g = [gyro[0] - this.bias[0], gyro[1] - this.bias[1], gyro[2] - this.bias[2]], e = this.env.map((en, m) => en.push(emg[m]));
+      this.G.push(g); this.E.push(e);
+      // cancel detectors (nidham_cancel.js), sample by sample on the same gyro + envelopes: {kind:'cancel', method}
+      const cx = this.cancel ? this.cancel.push(g, e) : null;
+      if ((cx && cx.method === 'shake') || (this.cancel && this.cancel.muted)) {   // a shake is not a gesture: drop it and
+        this.G = []; this.E = []; this.dec.resetSeg();                           // what is being cut, until the hand is still
+        return cx ? [Object.assign({ name: 'CANCEL', key: null, k: -1 }, cx)] : [];
+      }
+      if (this.G.length < this.chunk) return cx ? [Object.assign({ name: 'CANCEL', key: null, k: -1 }, cx)] : [];
       const out = this.dec.process(this.G, this.E);
       let mx = 0; const s = [0, 0, 0];
       for (const g of this.G) { mx = Math.max(mx, norm3(g)); for (let j = 0; j < 3; j++) s[j] += g[j]; }
       if (mx <= 0.4 * this.M.onThr) { const a = Math.min(1, this.G.length / (10 * this.M.fs)); for (let j = 0; j < 3; j++) this.bias[j] += a * s[j] / this.G.length; }
       this.G = []; this.E = [];
+      if (cx) out.unshift(Object.assign({ name: 'CANCEL', key: null, k: -1 }, cx));
       return out;
     }
   }

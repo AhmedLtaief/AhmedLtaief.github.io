@@ -2483,7 +2483,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   function toHand(rel) {                                 // rotation in IMU axes -> hand axes (x across, y fingers, z palm normal)
     const v = [rel[1], rel[2], rel[3]];
     const h = cal ? cal.R.map(r => dot(r, v)) : v;
-    return [h[0], h[1], h[2], rel[0]];
+    return [h[0], -h[1], h[2], rel[0]];               // twist (rotation about the forearm) reversed
   }
   const deg = r => (r*180/Math.PI).toFixed(0).padStart(4) + '°';
 

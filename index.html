@@ -2483,7 +2483,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   function toHand(rel) {                                 // rotation in IMU axes -> hand axes (x across, y fingers, z palm normal)
     const v = [rel[1], rel[2], rel[3]];
     const h = cal ? cal.R.map(r => dot(r, v)) : v;
-    return [h[0], -h[1], h[2], rel[0]];               // y (twist, along the fingers) reversed, as Wael asked
+    return [h[0], h[1], h[2], rel[0]];
   }
   const deg = r => (r*180/Math.PI).toFixed(0).padStart(4) + '°';
 
@@ -2825,9 +2825,9 @@ function silk(){
   ['DEN', 'INT1', 'INTM'].forEach((t, i) => x.fillText(t, 190 + i*110, 52)); ['INT2', 'DRDY'].forEach((t, i) => x.fillText(t, 250 + i*110, 140));
   ['VIN', 'GND', 'SCL', 'SDA', 'CSAG', 'SDOAG'].forEach((t, i) => x.fillText(t, 110 + i*82, 372));
   x.save(); x.translate(40, 200); x.rotate(-Math.PI/2); x.fillText('LSM9DS1', 0, 0); x.restore();
-  x.font = '700 40px Arial'; x.fillText('X', 610, 130); x.fillText('Y', 610, 215); x.fillText('Z', 610, 300);
+  x.font = '700 40px Arial'; x.fillText('X', 610, 130); x.fillText('Z', 610, 215); x.fillText('Y', 610, 300);
   x.lineWidth = 5; x.beginPath(); x.moveTo(565, 150); x.lineTo(565, 105); x.moveTo(552, 118); x.lineTo(565, 105); x.lineTo(578, 118); x.stroke();
-  x.beginPath(); x.moveTo(585, 210); x.lineTo(545, 210); x.moveTo(557, 198); x.lineTo(545, 210); x.lineTo(557, 222); x.stroke();
+  x.beginPath(); x.moveTo(545, 210); x.lineTo(585, 210); x.moveTo(573, 198); x.lineTo(585, 210); x.lineTo(573, 222); x.stroke();
   x.beginPath(); x.arc(565, 290, 15, 0, Math.PI*2); x.stroke(); x.beginPath(); x.arc(565, 290, 4, 0, Math.PI*2); x.fill();
   x.fillStyle = '#c9a45c'; [[190, 85], [300, 85], [410, 85], [250, 105], [360, 105]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 12, 0, 7); x.fill(); });
   [110, 192, 274, 356, 438, 520].forEach(a => { x.beginPath(); x.arc(a, 330, 13, 0, 7); x.fill(); });
@@ -2863,7 +2863,7 @@ const imu = placeOn(lsm9ds1(0x2bc49a), .0, .45, wrist, -1, 0);
 const axes = new THREE.Group(); imu.add(axes); axes.position.y = .03;
 function letter(t, c){ const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = c; x.font = '700 52px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 32, 34);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(cv), depthTest: false})); sp.scale.setScalar(.11); return sp; }
-[['X', [0,0,-1], 0xff6b6b, '#ff6b6b'], ['Y', [-1,0,0], 0x56b4e9, '#56b4e9'], ['Z', [0,1,0], 0x2bc49a, '#2bc49a']].forEach(([t, d, c, cs]) => {
+[['X', [0,0,-1], 0xff6b6b, '#ff6b6b'], ['Y', [0,1,0], 0x56b4e9, '#56b4e9'], ['Z', [1,0,0], 0x2bc49a, '#2bc49a']].forEach(([t, d, c, cs]) => {
   const v = new THREE.Vector3(...d); axes.add(new THREE.ArrowHelper(v, new THREE.Vector3(), .5, c, .09, .05));
   const l = letter(t, cs); l.position.copy(v.multiplyScalar(.6)); axes.add(l); });
 axes.scale.setScalar(.001);

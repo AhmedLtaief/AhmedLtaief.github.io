@@ -2441,6 +2441,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && Array.isArray(c.R) && c.R.length === 3) cal = c; } catch (e) {}
   let q = [1, 0, 0, 0], q0 = null, bias = null, lastT = NaN, n = 0;
   const win = [];                                        // last 0.5 s: [gyro (spikes removed), |acc|]
+  let quietN = 0;                                        // rows in a row with a quiet gyro
   const last5 = [];                                      // last 5 raw gyro samples, for the spike filter
   // the rig's gyro X / Y carry single-sample spikes (~0.5 rad/s while lying still): median of 5 removes them
   const med5 = () => [0, 1, 2].map(i => last5.map(r => r[i]).sort((a, b) => a - b)[last5.length >> 1]);
@@ -2472,11 +2473,14 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     let dg = 0, am = 0, da = 0;
     for (const r of win) { dg = Math.max(dg, Math.hypot(r[0][0] - m[0], r[0][1] - m[1], r[0][2] - m[2])); am += r[1]; }
     am /= win.length; for (const r of win) da = Math.max(da, Math.abs(r[1]/am - 1));
-    return dg < 0.1 && da < 0.03 ? m : null;             // mean gyro of a still window = the offset
+    const quiet = dg < 0.1 && da < 0.03; quietN = quiet ? quietN + 1 : 0;
+    // a slow, steady turn looks quiet too: it counts as rest only if its mean is the known offset, or after 2 s (offset was wrong)
+    if (quiet && bias && Math.hypot(m[0] - bias[0], m[1] - bias[1], m[2] - bias[2]) > 0.05 && quietN < 200) return null;
+    return quiet ? m : null;                             // mean gyro of a still window = the offset
   }
   let fq = [0, 0, 0, 1], spF = 0;                       // smoothed output (hand axes) and its smoothed speed
-  function zero() { q0 = q.slice(); fq = [0, 0, 0, 1]; spF = 0; }
-  const REST = 0.35, REST_TAU = 0.6;                     // rest zone: within ~20 deg of rest and still -> slide back to exact rest in ~0.5 s
+  function zero() { q0 = flatOf(q); fq = [0, 0, 0, 1]; spF = 0; }
+  const REST = 0.35, REST_TAU = 0.6, HEAD_TAU = 6;                     // rest zone: within ~20 deg of rest and still -> slide back to exact rest in ~0.5 s
   const ANG = (a, b) => 2*Math.acos(Math.min(1, Math.abs(a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3])));
   const nlerp = (a, b, k) => { const s = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3] < 0 ? -1 : 1;
     const r = a.map((v, i) => v*(1 - k) + s*b[i]*k), n = Math.hypot(...r); return r.map(v => v/n); };
@@ -2484,6 +2488,22 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     const v = [rel[1], rel[2], rel[3]];
     const h = cal ? cal.R.map(r => dot(r, v)) : v;
     return [h[0], -h[1], h[2], rel[0]];               // twist (rotation about the forearm) reversed
+  }
+  // rest = hand flat, palm down, found from gravity (not from the pose at the moment the stream starts):
+  // flex and twist are always measured from flat; only the heading (side) comes from the start, as there is no magnetometer
+  const rotv = (qq, v) => qmul(qmul(qq, [0, ...v]), conj(qq)).slice(1);
+  const m2q = m => { const t = m[0][0] + m[1][1] + m[2][2]; let s;
+    if (t > 0) { s = Math.sqrt(t + 1)*2; return [.25*s, (m[2][1] - m[1][2])/s, (m[0][2] - m[2][0])/s, (m[1][0] - m[0][1])/s]; }
+    if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) { s = Math.sqrt(1 + m[0][0] - m[1][1] - m[2][2])*2; return [(m[2][1] - m[1][2])/s, .25*s, (m[0][1] + m[1][0])/s, (m[0][2] + m[2][0])/s]; }
+    if (m[1][1] > m[2][2]) { s = Math.sqrt(1 + m[1][1] - m[0][0] - m[2][2])*2; return [(m[0][2] - m[2][0])/s, (m[0][1] + m[1][0])/s, .25*s, (m[1][2] + m[2][1])/s]; }
+    s = Math.sqrt(1 + m[2][2] - m[0][0] - m[1][1])*2; return [(m[1][0] - m[0][1])/s, (m[0][2] + m[2][0])/s, (m[1][2] + m[2][1])/s, .25*s]; };
+  const cols = (a, b, c) => [[a[0], b[0], c[0]], [a[1], b[1], c[1]], [a[2], b[2], c[2]]];
+  function flatOf(qq) {                                  // IMU orientation if the hand were flat, palm down, fingers the same heading
+    if (!cal) return qq.slice();                         // not calibrated: hand axes unknown -> rest = pose at start (old way)
+    const X = rotv(qq, cal.R[0]), Y = rotv(qq, cal.R[1]), Z = rotv(qq, cal.R[2]);
+    let f = [Y[0], Y[1], 0]; if (Math.hypot(f[0], f[1]) < 0.2) f = [-Z[0], -Z[1], 0];   // fingers almost vertical: use the palm
+    f = nrm(f); const zf = [0, 0, -1], xf = cross(f, zf);
+    return qmul(qmul(m2q(cols(xf, f, zf)), conj(m2q(cols(X, Y, Z)))), qq);
   }
   const deg = r => (r*180/Math.PI).toFixed(0).padStart(4) + '°';
 
@@ -2546,10 +2566,12 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     if (Math.hypot(...g) < DEAD) g = [0, 0, 0];
     madgwick(m ? [0, 0, 0] : g, a, dt, n < 200 ? 1.0 : m ? 0.3 : 0.1);   // at rest: trust gravity, ignore the gyro's leftover
     if (wiz) wizRow(graw, a, dt, now);
-    if (!q0 && n >= 150 && !wiz) zero();
+    if (!q0 && n >= 200 && !wiz) zero();               // 2 s: gravity has settled the filter, any pose is fine
     let raw = q0 ? toHand(qmul(conj(q0), q)) : null;
     // live re-zero: back near rest and still -> the rest reference follows, so every return to rest is exact
-    if (raw && stillFor > 0.3 && ANG(raw, [0, 0, 0, 1]) < REST) { q0 = nlerp(q0, q, Math.min(1, dt/REST_TAU)); raw = toHand(qmul(conj(q0), q)); }
+    if (raw && !cal && stillFor > 0.3 && ANG(raw, [0, 0, 0, 1]) < REST) { q0 = nlerp(q0, q, Math.min(1, dt/REST_TAU)); raw = toHand(qmul(conj(q0), q)); }
+    // calibrated: flex / twist never drift (gravity). Heading (side) slowly re-centres only when the hand lies flat and still for 2 s
+    if (raw && cal && stillFor > 2 && Math.acos(Math.max(-1, Math.min(1, -rotv(q, cal.R[2])[2]))) < REST) { q0 = nlerp(q0, flatOf(q), Math.min(1, dt/HEAD_TAU)); raw = toHand(qmul(conj(q0), q)); }
     // tremor filter: slow moves are smoothed hard (~0.3 s), fast moves (gestures) pass almost at once
     if (raw) {
       const sp = ANG(raw, fq)/dt; spF += (sp - spF)*0.1;

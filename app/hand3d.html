@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Nidham 3D hand</title>
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;color-scheme:dark}
+#stage{position:absolute;inset:0;opacity:0;transform:scale(.96);transition:opacity .9s cubic-bezier(.2,.8,.2,1),transform 1.1s cubic-bezier(.2,.8,.2,1)}
+.ready #stage{opacity:1;transform:none}
+#stage canvas{width:100%!important;height:100%!important;display:block}
+@media (prefers-reduced-motion:reduce){#stage{transition:opacity .2s;transform:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./hand3d/three.module.min.js","three/addons/":"./hand3d/jsm/"}}</script>
+</head><body><div id="stage" aria-hidden="true"></div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .45;
+const camera = new THREE.PerspectiveCamera(30, 1, .05, 100);
+const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(-3, 6, 2); scene.add(key);
+const rim = new THREE.DirectionalLight(0x56b4e9, 2.2); rim.position.set(4, 1.5, -5); scene.add(rim);
+const warm = new THREE.DirectionalLight(0xffc9a8, .8); warm.position.set(2, -2, 4); scene.add(warm);
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x0a0e13, .5));
+
+// ---------- arm: realistic MakeHuman right hand + forearm, palm down ----------
+const skin = new THREE.MeshPhysicalMaterial({roughness:.5, sheen:.7, sheenRoughness:.45, sheenColor:new THREE.Color(0xffb09a), clearcoat:.05, clearcoatRoughness:.6, vertexColors:true});
+const orient = new THREE.Group();
+orient.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1,0,0), new THREE.Vector3(0,0,-1), new THREE.Vector3(0,-1,0)));
+scene.add(orient);
+const spin = new THREE.Group(); scene.add(spin); spin.add(orient);
+const roller = new THREE.Group(); orient.add(roller); const inner = new THREE.Group(); roller.add(inner);
+const hand = new THREE.Group(); inner.add(hand);
+const gltf = await new GLTFLoader().parseAsync(await (await fetch('hand3d/hand.glb')).arrayBuffer(), '');
+const model = gltf.scene;
+const B = n => model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(n));
+model.updateMatrixWorld(true);
+const wp = n => B(n).getWorldPosition(new THREE.Vector3());
+const W0 = wp('wrist.R');
+const fDir = wp('finger3-1.R').sub(W0); const palmLen = fDir.length(); fDir.normalize();
+const lat = wp('finger2-1.R').sub(wp('finger5-1.R')); lat.sub(fDir.clone().multiplyScalar(lat.dot(fDir))).normalize();
+const pn = new THREE.Vector3().crossVectors(lat, fDir).normalize();
+const holder = new THREE.Group();
+holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, fDir, pn)).invert();
+holder.scale.setScalar(1.1/palmLen);
+model.position.copy(W0).multiplyScalar(-1);
+holder.add(model); inner.add(holder);
+let mesh; model.traverse(o => { if (o.isMesh) { o.material = skin; o.frustumCulled = false; } if (o.isSkinnedMesh) mesh = o; });
+scene.updateMatrixWorld(true);
+{ // palm lighter, fingertips rosier, forearm even
+  const g = mesh.geometry, N = g.attributes.normal, Pp = g.attributes.position, n = new THREE.Vector3(), p = new THREE.Vector3();
+  const toH = new THREE.Matrix4().copy(hand.matrixWorld).invert().multiply(mesh.matrixWorld), nm = new THREE.Matrix3().getNormalMatrix(toH);
+  const back = new THREE.Color(0xdda68a), palmC = new THREE.Color(0xecb7a0), pink = new THREE.Color(0xe3a08c), c = new THREE.Color(), col = new Float32Array(N.count * 3);
+  for (let i = 0; i < N.count; i++) {
+    n.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); p.fromBufferAttribute(Pp, i).applyMatrix4(toH);
+    c.copy(back).lerp(palmC, THREE.MathUtils.smoothstep(n.z, -.3, .9));
+    if (p.y > 1.0) c.lerp(pink, THREE.MathUtils.smoothstep(p.y, 1.0, 2.0) * .35);
+    c.lerp(back, THREE.MathUtils.smoothstep(-p.y, 0, .45));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+}
+// hand poses: FIST and PINCH were posed by hand in Blender and ship as one-frame clips
+const pose = name => { const out = [], clip = gltf.animations.find(a => a.name === name);
+  if (clip) for (const t of clip.tracks) if (t.name.startsWith('finger') && t.name.endsWith('.quaternion')) {
+    const bone = model.getObjectByName(t.name.slice(0, -11)); if (bone) out.push([bone, new THREE.Quaternion().fromArray(t.values, 0)]); }
+  return out; };
+const FIST = pose('FIST'), PINCH = pose('PINCH');
+const rest = new Map(); for (const [b] of [...FIST, ...PINCH]) rest.set(b, b.quaternion.clone());
+const wrist = B('wrist.R'), wrist0 = wrist.quaternion.clone();
+const handQ = hand.getWorldQuaternion(new THREE.Quaternion());
+const wristAxis = new THREE.Vector3(1,0,0).applyQuaternion(wrist.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(handQ)).normalize();
+function setPose(fw, pw, pitch){
+  for (const [b, q0] of rest) b.quaternion.copy(q0);
+  for (const [b, q] of FIST) b.quaternion.slerp(q, fw);
+  for (const [b, q] of PINCH) b.quaternion.slerp(q, pw);
+  wrist.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(wristAxis, pitch)).multiply(wrist0);
+}
+
+// ---------- sensors placed on the skin by casting a ray at the arm ----------
+const hpt = (x,y,z) => new THREE.Vector3(x,y,z).applyMatrix4(hand.matrixWorld);
+const hdir = (x,y,z) => new THREE.Vector3(x,y,z).transformDirection(hand.matrixWorld);
+const ray = new THREE.Raycaster();
+function onSkin(x, y, side = -1){            // side -1: back of hand / outer forearm, +1: palm side
+  ray.set(hpt(x, y, 3*side), hdir(0, 0, -side));
+  const hit = ray.intersectObject(mesh, false)[0];
+  if (!hit) return { p: hpt(x, y, .3*side), n: hdir(0,0,side) };
+  const n = hit.face.normal.clone().transformDirection(mesh.matrixWorld); if (n.dot(hdir(0,0,side)) < 0) n.negate();
+  return { p: hit.point, n: n.lerp(hdir(0,0,side), .15).normalize() };
+}
+function onSkinAround(y, ang){
+  const c = hpt(.21, y, .13), d = hdir(-Math.sin(ang), 0, Math.cos(ang));
+  ray.set(c.clone().add(d.clone().multiplyScalar(3)), d.clone().negate());
+  const hit = ray.intersectObject(mesh, false)[0];
+  if (!hit) return { p: c.clone().add(d.clone().multiplyScalar(.4)), n: d };
+  const n = hit.face.normal.clone().transformDirection(mesh.matrixWorld); if (n.dot(d) < 0) n.negate();
+  return { p: hit.point, n: n.lerp(d, .2).normalize() };
+}
+const M = (c, r = .5, m = 0, extra = {}) => new THREE.MeshPhysicalMaterial({color: c, roughness: r, metalness: m, ...extra});
+const pcbRed = M(0xa50d17, .42, 0, {clearcoat: .45, clearcoatRoughness: .3}), pcbBlue = M(0x141c52, .4, 0, {clearcoat: .45, clearcoatRoughness: .3});
+const gold = M(0xd8b26a, .28, 1), steel = M(0xcfd5dc, .25, 1), foam = M(0xf4f5f2, .95), pad = M(0xf2f3f0, .8), gel = M(0x8d969c, .45, .3);
+const blackPl = M(0x16181c, .55), white = M(0xffffff, .5);
+const cyl = (r, h, mat, seg = 32) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat);
+function haloFor(g, r, colorHex){
+  const glow = new THREE.MeshBasicMaterial({color: colorHex, transparent: true, opacity: .25});
+  const halo = new THREE.Mesh(new THREE.RingGeometry(r, r*1.12, 64), new THREE.MeshBasicMaterial({color: colorHex, transparent: true, opacity: 0, side: THREE.DoubleSide}));
+  halo.rotation.x = -Math.PI/2; halo.position.y = .035; halo.material.depthWrite = false; halo.renderOrder = 5; g.add(halo);
+  g.userData = { glow, halo }; return glow;
+}
+// MyoWare 2.0 as on the rig photos (close-ups): a rigid stack of three red three-arm boards about 1 cm above the skin,
+// silver snap domes in gold rings on top, white rounded-triangle logo with the red heart, a red LED,
+// grey snap studs going down into three white Cardinal Health foam electrodes (grey gel disc) stuck flat on the skin.
+function frameAt(p, n, turn){
+  const along = hdir(0, 1, 0); along.sub(n.clone().multiplyScalar(along.dot(n))).normalize(); along.applyAxisAngle(n, turn);
+  return new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(n, along), n, along).setPosition(p);
+}
+const ledRed = new THREE.MeshBasicMaterial({color: 0xff2a2a});
+const smd = M(0xe8e4da, .4), gelDisc = M(0x8b9187, .6, .1);
+const ARMS = [60, 300, 180];          // 60 / 300: Mid and End electrodes, in line along the muscle; 180: Reference, to the side
+const SNAP_D = .16, END_R = .072;      // snap 13 mm from the centre, arm end 6 mm radius (board ~37 mm across)
+function spinnerShape(D, r){           // outline of the three-arm board, in the board's x / z plane
+  const sh = new THREE.Shape(), P = (ang, rad, cx = 0, cz = 0) => [cx + Math.cos(ang)*rad, cz + Math.sin(ang)*rad];
+  const A = ARMS.map(d => d*Math.PI/180).sort((a, b) => a - b);
+  A.forEach((a, i) => {
+    const cx = Math.cos(a)*D, cz = Math.sin(a)*D, a0 = a - Math.PI/2, a1 = a + Math.PI/2;
+    const [sx, sz] = P(a0, r, cx, cz);
+    if (i === 0) sh.moveTo(sx, -sz); else sh.lineTo(sx, -sz);
+    for (let k = 1; k <= 16; k++) { const t = a0 + (a1 - a0)*k/16, [x, z] = P(t, r, cx, cz); sh.lineTo(x, -z); }
+    const nA = A[(i + 1) % 3] + (i === 2 ? Math.PI*2 : 0), mid = (a + nA)/2;
+    const [nx, nz] = P(nA - Math.PI/2, r, Math.cos(nA)*D, Math.sin(nA)*D), [qx, qz] = P(mid, r*.35);
+    sh.quadraticCurveTo(qx, -qz, nx, -nz);
+  });
+  return sh;
+}
+const boardGeo = new THREE.ExtrudeGeometry(spinnerShape(SNAP_D, END_R), {depth: .012, bevelEnabled: true, bevelThickness: .003, bevelSize: .003, bevelSegments: 2, curveSegments: 6});
+boardGeo.rotateX(-Math.PI/2);          // lie flat; thickness goes up (+y)
+function triShape(D, r){                // the MyoWare main board under the shield: convex, fills the gaps between the arms
+  const sh = new THREE.Shape(); const A = ARMS.map(d => d*Math.PI/180).sort((a, b) => a - b); let first = true;
+  A.forEach((a, i) => { for (let k = 0; k <= 12; k++) { const t = a - Math.PI/3 + (2*Math.PI/3)*k/12, x = Math.cos(a)*D + Math.cos(t)*r, z = Math.sin(a)*D + Math.sin(t)*r;
+      if (first) { sh.moveTo(x, -z); first = false; } else sh.lineTo(x, -z); }
+    const nA = A[(i + 1) % 3] + (i === 2 ? Math.PI*2 : 0), mid = (a + nA)/2, t0 = nA - Math.PI/3;
+    const ex = Math.cos(nA)*D + Math.cos(t0)*r, ez = Math.sin(nA)*D + Math.sin(t0)*r, cr = D*.32 + r*.55;
+    sh.quadraticCurveTo(Math.cos(mid)*cr, -Math.sin(mid)*cr, ex, -ez); });
+  sh.closePath(); return sh;
+}
+const mainGeo = new THREE.ExtrudeGeometry(triShape(SNAP_D, END_R*.98), {depth: .012, bevelEnabled: true, bevelThickness: .003, bevelSize: .003, bevelSegments: 2});
+mainGeo.rotateX(-Math.PI/2);
+function padShape(){                    // rounded foam electrode with two small tabs, like the Cardinal Health pads
+  const sh = new THREE.Shape(); const N = 72;
+  for (let i = 0; i <= N; i++) { const t = i/N*Math.PI*2, r = .15 + .028*Math.pow(Math.max(0, Math.cos(2*(t - .6))), 6) + .012*Math.cos(3*t);
+    const x = Math.cos(t)*r, z = Math.sin(t)*r; i ? sh.lineTo(x, -z) : sh.moveTo(x, -z); }
+  return sh;
+}
+const padTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d');
+  x.fillStyle = '#f3f4f1'; x.fillRect(0, 0, 512, 512); x.fillStyle = '#2a3a8c'; x.font = '600 34px Arial'; x.textAlign = 'center';
+  for (let k = 0; k < 4; k++) { x.save(); x.translate(256, 256); x.rotate(k*Math.PI/2 + .3); x.fillText('Cardinal Health', 0, -150); x.restore(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1/.42, 1/.42); t.offset.set(.5, .5); return t; })();
+const padTop = M(0xffffff, .85, 0, {map: padTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+const padGeo = new THREE.ExtrudeGeometry(padShape(), {depth: .01, bevelEnabled: true, bevelThickness: .003, bevelSize: .004, bevelSegments: 2}); padGeo.rotateX(-Math.PI/2);
+function myowareOn(y, ang, turn, colorHex){
+  const c = onSkinAround(y, ang), F = frameAt(c.p, c.n, turn), Finv = F.clone().invert();
+  const g = new THREE.Group(); g.applyMatrix4(F); scene.add(g); hand.attach(g);      // board frame, rigid
+  const put = (part, m) => { part.applyMatrix4(m); scene.add(part); hand.attach(part); };
+  let top = 0;
+  const snaps = ARMS.map((d, k) => {
+    const ux = Math.cos(d*Math.PI/180), uz = Math.sin(d*Math.PI/180);
+    const w = new THREE.Vector3(ux*SNAP_D, 0, uz*SNAP_D).applyMatrix4(F);
+    ray.set(w.clone().add(c.n.clone().multiplyScalar(1)), c.n.clone().negate());
+    const hit = ray.intersectObject(mesh, false)[0], sp = hit ? hit.point : w;
+    let sn = hit ? hit.face.normal.clone().transformDirection(mesh.matrixWorld) : c.n.clone(); if (sn.dot(c.n) < 0) sn.negate(); sn.lerp(c.n, .12).normalize();
+    // electrode pad, flat on its own patch of skin, pushed a little outward from the snap
+    const P = new THREE.Group();
+    const pd = new THREE.Mesh(padGeo, [padTop, pad]); pd.rotation.y = -(d*Math.PI/180) + .6; pd.position.set(ux*.045, .001 + k*.004, uz*.045); pd.renderOrder = k; P.add(pd);
+    const gl = cyl(.072, .012, gelDisc, 40); gl.position.y = .016 + k*.004 + .006; P.add(gl);
+    const cap = cyl(.04, .02, steel, 24); cap.position.y = .02; P.add(cap);
+    put(P, frameAt(sp.clone().add(sn.clone().multiplyScalar(.002)), sn, turn));
+    const local = sp.clone().applyMatrix4(Finv); top = Math.max(top, local.y);
+    return { ux, uz, local };
+  });
+  const B = new THREE.Group(); g.add(B);                                              // the rigid stack, in board space
+  const base = top + .055;
+  snaps.forEach(({ux, uz, local}) => {                                                  // grey snap studs from the pads up into the stack
+    const h = base - local.y; const st = cyl(.034, h, M(0x9aa1a3, .35, .8), 20); st.position.set(ux*SNAP_D, local.y + h/2, uz*SNAP_D); B.add(st);
+  });
+  const mainB = new THREE.Mesh(mainGeo, M(0x52080d, .55, 0, {clearcoat: .2})); mainB.position.y = base; B.add(mainB);                 // main board (bottom)
+  for (const dy of [.024, .046]) { const b = new THREE.Mesh(boardGeo, pcbRed); b.position.y = base + dy; B.add(b); }   // shield boards on top
+  const gap = (deg, rad) => [Math.cos(deg*Math.PI/180)*rad, Math.sin(deg*Math.PI/180)*rad];
+  const onMain = base + .016;
+  { // gap opposite the reference arm: the 2-pin black connector and a gold pad
+    const [x, z] = gap(0, .1); const h = new THREE.Mesh(new RoundedBoxGeometry(.05, .05, .028, 2, .005), blackPl); h.position.set(x, onMain + .025, z); h.rotation.y = Math.PI/2; B.add(h);
+    const [px, pz] = gap(-28, .12); const p = cyl(.011, .004, gold, 14); p.position.set(px, onMain + .002, pz); B.add(p); }
+  { // gap 120: red LED, the gain trim-pot (silver screw) and a 1-pin header
+    const [lx, lz] = gap(118, .115); const led = new THREE.Mesh(new THREE.BoxGeometry(.022, .012, .016), ledRed); led.position.set(lx, onMain + .006, lz); B.add(led);
+    const glowL = new THREE.PointLight(0xff2020, .06, .2); glowL.position.set(lx, onMain + .04, lz); B.add(glowL);
+    const [tx, tz] = gap(135, .095); const pot = new THREE.Mesh(new RoundedBoxGeometry(.034, .014, .034, 2, .004), M(0xcfd3d6, .3, .9)); pot.position.set(tx, onMain + .007, tz); B.add(pot);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(.024, .004, .005), blackPl); slot.position.set(tx, onMain + .015, tz); slot.rotation.y = .7; B.add(slot);
+    const [hx, hz] = gap(105, .125); const h1 = new THREE.Mesh(new RoundedBoxGeometry(.026, .05, .026, 2, .004), blackPl); h1.position.set(hx, onMain + .025, hz); B.add(h1); }
+  { // gap 240: the white slide switch and small parts
+    const [sx, sz] = gap(240, .11); const sw = new THREE.Mesh(new RoundedBoxGeometry(.05, .016, .022, 2, .004), M(0xf2f2ee, .4)); sw.position.set(sx, onMain + .008, sz); sw.rotation.y = -(240 - 90)*Math.PI/180; B.add(sw);
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(.012, .01, .012), M(0x8d9296, .4, .6)); knob.position.set(sx, onMain + .019, sz); B.add(knob);
+    for (const [d2, r2] of [[222, .085], [258, .085], [235, .135]]) { const [cx, cz] = gap(d2, r2); const c = new THREE.Mesh(new THREE.BoxGeometry(.016, .008, .01), smd); c.position.set(cx, onMain + .004, cz); c.rotation.y = d2; B.add(c); } }
+  const T = base + .044 + .015;
+  snaps.forEach(({ux, uz}) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.036, .009, 12, 32), gold); ring.rotation.x = Math.PI/2; ring.position.set(ux*SNAP_D, T + .002, uz*SNAP_D); B.add(ring);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(.03, 24, 12, 0, Math.PI*2, 0, Math.PI/2), steel); dome.scale.y = .7; dome.position.set(ux*SNAP_D, T, uz*SNAP_D); B.add(dome);
+  });
+  const logoGeo = new THREE.ExtrudeGeometry((() => { const sh = new THREE.Shape(), R0 = .05; for (let i = 0; i < 3; i++) { const a = Math.PI/2 + i*2*Math.PI/3; i ? sh.lineTo(Math.cos(a)*R0, Math.sin(a)*R0) : sh.moveTo(Math.cos(a)*R0, Math.sin(a)*R0); } sh.closePath(); return sh; })(),
+    {depth: .002, bevelEnabled: true, bevelThickness: .001, bevelSize: .012, bevelSegments: 3});
+  logoGeo.rotateX(-Math.PI/2);
+  const logo = new THREE.Mesh(logoGeo, white); logo.rotation.y = -Math.PI/6; logo.position.y = T + .001; B.add(logo);   // corners point at the three snaps
+  const dot = cyl(.009, .004, white, 16); dot.position.set(Math.cos(300*Math.PI/180)*.08, T + .003, Math.sin(300*Math.PI/180)*.08); B.add(dot);   // the small white dot, past the corner that points at the other sensor
+  const heart = new THREE.Mesh(new THREE.TorusGeometry(.018, .0045, 8, 24, Math.PI*1.5), pcbRed); heart.rotation.x = -Math.PI/2; heart.rotation.z = .8 - Math.PI/6 - (Math.PI/2 + .3); heart.position.set(.004, T + .006, 0); B.add(heart);
+  const glow = haloFor(g, .42, colorHex);
+  const idDot = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .004, 16), glow); idDot.position.set(-.07, T + .004, -.045); B.add(idDot);
+  return g;
+}
+// LSM9DS1 9-DOF breakout (Adafruit, 33 x 20 mm), long side across the back of the hand, straight on the skin
+function silk(){
+  const cv = document.createElement('canvas'); cv.width = 660; cv.height = 400; const x = cv.getContext('2d');
+  x.fillStyle = '#1c2f8a'; x.fillRect(0, 0, 660, 400);
+  x.fillStyle = '#e9edf5'; x.strokeStyle = '#e9edf5'; x.font = '600 30px Arial'; x.textAlign = 'center';
+  ['DEN', 'INT1', 'INTM'].forEach((t, i) => x.fillText(t, 190 + i*110, 52)); ['INT2', 'DRDY'].forEach((t, i) => x.fillText(t, 250 + i*110, 140));
+  ['VIN', 'GND', 'SCL', 'SDA', 'CSAG', 'SDOAG'].forEach((t, i) => x.fillText(t, 110 + i*82, 372));
+  x.save(); x.translate(40, 200); x.rotate(-Math.PI/2); x.fillText('LSM9DS1', 0, 0); x.restore();
+  x.font = '700 40px Arial'; x.fillText('X', 610, 130); x.fillText('Y', 610, 215); x.fillText('Z', 610, 300);
+  x.lineWidth = 5; x.beginPath(); x.moveTo(565, 150); x.lineTo(565, 105); x.moveTo(552, 118); x.lineTo(565, 105); x.lineTo(578, 118); x.stroke();
+  x.beginPath(); x.moveTo(585, 210); x.lineTo(545, 210); x.moveTo(557, 198); x.lineTo(545, 210); x.lineTo(557, 222); x.stroke();
+  x.beginPath(); x.arc(565, 290, 15, 0, Math.PI*2); x.stroke(); x.beginPath(); x.arc(565, 290, 4, 0, Math.PI*2); x.fill();
+  x.fillStyle = '#c9a45c'; [[190, 85], [300, 85], [410, 85], [250, 105], [360, 105]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 12, 0, 7); x.fill(); });
+  [110, 192, 274, 356, 438, 520].forEach(a => { x.beginPath(); x.arc(a, 330, 13, 0, 7); x.fill(); });
+  x.fillStyle = '#111'; x.fillRect(300, 170, 70, 70); [[200, 190], [220, 250], [430, 180], [460, 230], [250, 300], [420, 290]].forEach(([a, b]) => x.fillRect(a, b, 26, 14));
+  x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 9 : 22, t = i*Math.PI/5 - Math.PI/2; x.lineTo(130 + r*Math.cos(t), 130 + r*Math.sin(t)); } x.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function lsm9ds1(colorHex){
+  const g = new THREE.Group(), W = .41, D = .25;
+  const b = new THREE.Mesh(new RoundedBoxGeometry(W, .02, D, 2, .012), pcbBlue); b.position.y = .012; g.add(b);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(W - .012, D - .012), new THREE.MeshStandardMaterial({map: silk(), roughness: .45})); top.rotation.x = -Math.PI/2; top.position.y = .0225; g.add(top);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.019, .007, 8, 20), M(0xd9dde3, .3, 1)); h.rotation.x = Math.PI/2; h.position.set(sx*(W/2 - .03), .024, sz*(D/2 - .03)); g.add(h); }
+  const chip = new THREE.Mesh(new RoundedBoxGeometry(.045, .012, .045, 1, .003), blackPl); chip.position.set(0, .028, 0); g.add(chip);
+  const glow = haloFor(g, .36, colorHex);
+  const led = new THREE.Mesh(new RoundedBoxGeometry(.016, .008, .016, 1, .003), glow); led.position.set(W/2 - .06, .027, -D/2 + .05); g.add(led);
+  g.userData.hdr = chip; return g;
+}
+function placeOn(g, x, y, parent, side = -1, turn = 0){
+  const s = onSkin(x, y, side);
+  const up = s.n, along = hdir(0, 1, 0); along.sub(up.clone().multiplyScalar(along.dot(up))).normalize();
+  along.applyAxisAngle(up, turn);
+  const sideV = new THREE.Vector3().crossVectors(up, along);
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(sideV, up, along));
+  g.position.copy(s.p).add(up.clone().multiplyScalar(.004));
+  scene.add(g); parent.attach(g);
+  return g;
+}
+// as on the rig photos: both EMG on the inner (palm-side) forearm near the elbow, IMU on the back of the hand
+const emg1 = myowareOn(-2.15, .8, Math.PI, 0x56b4e9);
+const emg2 = myowareOn(-1.6, -.1, 0, 0xe69f00);
+const imu = placeOn(lsm9ds1(0x2bc49a), .0, .45, wrist, -1, 0);
+
+const axes = new THREE.Group(); imu.add(axes); axes.position.y = .03;
+function letter(t, c){ const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = c; x.font = '700 52px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 32, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(cv), depthTest: false})); sp.scale.setScalar(.11); return sp; }
+[['X', [0,0,-1], 0xff6b6b, '#ff6b6b'], ['Y', [-1,0,0], 0x56b4e9, '#56b4e9'], ['Z', [0,1,0], 0x2bc49a, '#2bc49a']].forEach(([t, d, c, cs]) => {
+  const v = new THREE.Vector3(...d); axes.add(new THREE.ArrowHelper(v, new THREE.Vector3(), .5, c, .09, .05));
+  const l = letter(t, cs); l.position.copy(v.multiplyScalar(.6)); axes.add(l); });
+axes.scale.setScalar(.001);
+// wires
+function wire(pts, colorHex, r = .011, parent = hand){
+  const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, r, 8), M(colorHex, .45, 0, {clearcoat: .4}));
+  scene.add(t); parent.attach(t); return t;
+}
+// one cable per sensor, running along the forearm into the sleeve
+function cable(from, side, x, parent, ys){
+  const a = from.userData.hdr.getWorldPosition(new THREE.Vector3()), up = hdir(0, 0, side);
+  const on = (y, h) => onSkin(x, y, side).p.add(up.clone().multiplyScalar(h));
+  const pts = [a, a.clone().add(up.clone().multiplyScalar(.06)).add(hdir(0, -.12, 0)), ...ys.map(y => on(y, .035)), hpt(.21, -2.75, .13)];
+  wire(pts, 0x2a3038, .02, parent);
+}
+
+scene.updateMatrixWorld(true);
+
+// thin blue and purple ties wrapped round the hand, either side of the foam
+function loopAt(y, colorHex){
+  const zc = (onSkin(0, y, -1).p.clone().add(onSkin(0, y, 1).p)).multiplyScalar(.5);
+  const toH = new THREE.Matrix4().copy(hand.matrixWorld).invert(), c = zc.clone().applyMatrix4(toH);
+  const pts = [];
+  for (let k = 0; k < 40; k++) {
+    const th = k/40*Math.PI*2, d = hdir(Math.cos(th), 0, Math.sin(th));
+    ray.set(hpt(c.x, y, c.z).add(d.clone().multiplyScalar(3)), d.clone().negate());
+    const h = ray.intersectObject(mesh, false)[0];
+    pts.push(h ? h.point.add(d.clone().multiplyScalar(.012)) : hpt(c.x, y, c.z).add(d.clone().multiplyScalar(.4)));
+  }
+  const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, .008, 6, true), M(colorHex, .4));
+  scene.add(t); wrist.attach(t);
+}
+
+// roll pivot: the forearm's own axis
+{ const c = onSkin(.2, -1.5, -1).p.add(onSkin(.2, -1.5, 1).p).multiplyScalar(.5);
+  const lc = orient.worldToLocal(c.clone()); roller.position.set(lc.x, 0, lc.z); inner.position.set(-lc.x, 0, -lc.z); }
+
+
+// ---------- Nidham app: Live header. Website PAGE.live pose + 10 s loop open / fist / open / pinch ----------
+scene.updateMatrixWorld(true);
+const wpos = o => o.getWorldPosition(new THREE.Vector3());
+const box = new THREE.Box3().setFromObject(mesh, true), midL = hand.worldToLocal(box.getCenter(new THREE.Vector3()));
+const T = { mid: () => hand.localToWorld(midL.clone()), E: () => wpos(emg1).lerp(wpos(emg2), .5), I: () => wpos(imu), Hd: () => hpt(0, .6, 0) };
+const V = { t:'E', c:[-2.2, 3.4, 2.6], roll:1.0, e:1, i:.8 };
+const DIST = +(new URLSearchParams(location.search).get('d') || 1.2);
+roller.rotation.y = -V.roll*Math.PI; scene.updateMatrixWorld(true);
+const qs = new URLSearchParams(location.search), mixT = +(qs.get('m') || .75);
+const tgt = T[V.t]().lerp(T.mid(), mixT), pos0 = tgt.clone().add(new THREE.Vector3(...V.c).multiplyScalar(DIST));
+const sm = x => x*x*(3 - 2*x);
+const mq = matchMedia('(prefers-reduced-motion: reduce)');
+let reduce = mq.matches; mq.addEventListener?.('change', e => { reduce = e.matches; kick(); });
+function gestureAt(s){ const u = s % 10, bump = (a, b) => u < a || u > b ? 0 : sm(Math.min(1, Math.min(u - a, b - u)/.6)); return [bump(2, 4.4), bump(6, 8.4)]; }
+const up = new THREE.Vector3(0, 1, 0), cp = new THREE.Vector3();
+axes.scale.setScalar(.001);
+const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w/h; camera.fov = 34; camera.updateProjectionMatrix(); kick(); };
+// pause when hidden: tab in background, iframe scrolled out, or the app says so (postMessage 'pause' / 'play')
+let onScreen = true, appOn = true, raf = 0, t0 = null, tAcc = 0;
+const running = () => onScreen && appOn && !document.hidden;
+function draw(s){
+  const idle = reduce ? 0 : 1;
+  cp.copy(pos0).sub(tgt).applyAxisAngle(up, .18*Math.sin(s*.18)*idle).add(tgt);
+  camera.position.copy(cp); camera.lookAt(tgt); camera.setViewOffset(stage.clientWidth, stage.clientHeight, 0, .06*stage.clientHeight, stage.clientWidth, stage.clientHeight);
+  const [fw, pw] = reduce ? [0, 0] : gestureAt(s);
+  setPose(fw, pw, .18*Math.sin(s*1.1)*idle);
+  const pulse = reduce ? .5 : .5 + .5*Math.sin(s*4), e = V.e*(.4 + .6*Math.max(fw, pw));
+  for (const [g, lv] of [[emg1, e], [emg2, e], [imu, V.i]]) { g.userData.glow.opacity = .25 + .75*lv*(.6 + .4*pulse); g.userData.halo.material.opacity = lv*.55*(1 - pulse*.5); g.userData.halo.scale.setScalar(1 + pulse*.25*lv); }
+  scene.updateMatrixWorld(true);
+  renderer.render(scene, camera);
+}
+function frame(ms){
+  raf = 0;
+  if (t0 === null) t0 = ms;
+  draw((tAcc + ms - t0)/1000);
+  if (running() && !reduce) raf = requestAnimationFrame(frame);
+  else { tAcc += ms - t0; t0 = null; }
+}
+function kick(){ if (!raf) raf = requestAnimationFrame(frame); }
+new ResizeObserver(fit).observe(stage); fit();
+new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; if (running()) kick(); }).observe(stage);
+document.addEventListener('visibilitychange', () => { if (running()) kick(); });
+addEventListener('message', e => { if (e.data === 'pause') appOn = false; else if (e.data === 'play') { appOn = true; kick(); } });
+document.documentElement.classList.add('ready');
+parent.postMessage('hand3d-ready', '*');
+}
+</script>
+</body></html>

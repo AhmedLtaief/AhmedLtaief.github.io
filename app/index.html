@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,21 +18,60 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Nidham EMG + IMU live monitoring">
+  <meta name="theme-color" content="#0A0E13">
+  <meta name="color-scheme" content="dark">
 
-  <!-- iOS meta tags & icons -->
+  <!-- Installed app (Add to Home Screen): full screen, no browser bars -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Nidham">
+  <meta name="application-name" content="Nidham">
+  <meta name="format-detection" content="telephone=no">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <!-- iPhone launch screens (same look as the splash below) -->
+  <link rel="apple-touch-startup-image" href="icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="icons/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>Nidham</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Splash while Flutter starts: CSS only. It fades out by itself once the app view is in the page. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #0A0E13; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    #splash {
+      position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; pointer-events: none;
+      background: radial-gradient(90% 70% at 60% 35%, #142133 0%, #0A0E13 62%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    #splash .mark { display: flex; flex-direction: column; align-items: center; gap: 18px; animation: nIn .9s cubic-bezier(.2,.8,.2,1) both; }
+    #splash img { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); }
+    #splash b { color: #E8EDF3; font-size: 26px; font-weight: 700; letter-spacing: -.4px; }
+    #splash i { display: block; width: 120px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.08); position: relative; }
+    #splash i::after { content: ""; position: absolute; inset: 0; width: 45%; border-radius: 3px;
+      background: linear-gradient(90deg, #56B4E9, #E69F00, #2BC49A); animation: nRun 1.2s cubic-bezier(.65,0,.35,1) infinite; }
+    body:has(flutter-view) #splash, body:has(flt-glass-pane) #splash { animation: nOut .45s ease .15s forwards; }
+    @keyframes nIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+    @keyframes nRun { from { transform: translateX(-100%); } to { transform: translateX(225%); } }
+    @keyframes nOut { to { opacity: 0; visibility: hidden; } }
+    @media (prefers-reduced-motion: reduce) { #splash .mark, #splash i::after { animation: none; } }
+  </style>
 </head>
 <body>
+  <div id="splash" aria-hidden="true"><div class="mark"><img src="icons/Icon-192.png" alt=""><b>Nidham</b><i></i></div></div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -43,6 +82,8 @@
   -->
   <script src="usb_rig.js"></script>
   <script src="nidham_captions.js?v=5"></script>
+  <script src="nidham_conv.js?v=2"></script>
+  <script src="nidham_ring.js?v=2"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

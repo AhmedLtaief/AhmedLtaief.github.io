@@ -2480,7 +2480,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   }
   let fq = [0, 0, 0, 1], spF = 0;                       // smoothed output (hand axes) and its smoothed speed
   function zero() { q0 = flatOf(q); fq = [0, 0, 0, 1]; spF = 0; }
-  const REST = 0.35, REST_TAU = 0.6, HEAD_TAU = 6;                     // rest zone: within ~20 deg of rest and still -> slide back to exact rest in ~0.5 s
+  const REST = 0.35, REST_TAU = 0.6;                     // rest zone: within ~20 deg of rest and still -> slide back to exact rest in ~0.5 s
   const ANG = (a, b) => 2*Math.acos(Math.min(1, Math.abs(a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3])));
   const nlerp = (a, b, k) => { const s = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3] < 0 ? -1 : 1;
     const r = a.map((v, i) => v*(1 - k) + s*b[i]*k), n = Math.hypot(...r); return r.map(v => v/n); };
@@ -2570,8 +2570,10 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     let raw = q0 ? toHand(qmul(conj(q0), q)) : null;
     // live re-zero: back near rest and still -> the rest reference follows, so every return to rest is exact
     if (raw && !cal && stillFor > 0.3 && ANG(raw, [0, 0, 0, 1]) < REST) { q0 = nlerp(q0, q, Math.min(1, dt/REST_TAU)); raw = toHand(qmul(conj(q0), q)); }
-    // calibrated: flex / twist never drift (gravity). Heading (side) slowly re-centres only when the hand lies flat and still for 2 s
-    if (raw && cal && stillFor > 2 && Math.acos(Math.max(-1, Math.min(1, -rotv(q, cal.R[2])[2]))) < REST) { q0 = nlerp(q0, flatOf(q), Math.min(1, dt/HEAD_TAU)); raw = toHand(qmul(conj(q0), q)); }
+    // calibrated: back to rest = palm down within ~20 deg (gravity), side under ~20 deg, still 0.3 s -> rest follows in ~0.5 s
+    if (raw && cal && stillFor > 0.3 && Math.acos(Math.max(-1, Math.min(1, -rotv(q, cal.R[2])[2]))) < REST
+        && Math.abs(Math.atan2(2*(raw[3]*raw[2] - raw[0]*raw[1]), 1 - 2*(raw[1]*raw[1] + raw[2]*raw[2]))) < REST) {
+      q0 = nlerp(q0, q, Math.min(1, dt/REST_TAU)); raw = toHand(qmul(conj(q0), q)); }
     // tremor filter: slow moves are smoothed hard (~0.3 s), fast moves (gestures) pass almost at once
     if (raw) {
       const sp = ANG(raw, fq)/dt; spF += (sp - spF)*0.1;

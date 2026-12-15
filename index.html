@@ -362,6 +362,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     <button id="btnTheme" type="button" hidden>Theme</button>
     <button id="btnApp" type="button" title="Open the GesTalk phone app" onclick="location.href='app/'">App</button>
     <button id="btnUsb" type="button">USB rig</button>
+    <button id="btnPc" type="button" title="Live data from the Nidham desktop app on THIS computer (rig on Wi-Fi or USB) - no cloud">PC app</button>
     <button id="btnLogin" type="button">Log in</button>
   </div>
 </header>
@@ -999,6 +1000,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   let mode = 'off', lastLive = 0, subject = '', watching = '', channel = null;
   let user = null, role = '', liveList = [];
   let usb = null, share = null;          // Teensy on this computer's USB (Web Serial) / its stream sent to the channel
+  let pc = null;                         // the Nidham desktop app on this computer (ws://127.0.0.1:9872, no cloud)
   let liveInfo = { drops: 0, gaps: 0, seq: 0, rig: '' }, delay = null;   // delay: s from MATLAB to this page
   const valuesEl = $('values');
 
@@ -1062,6 +1064,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
 
   function placeholder() {
     if (mode === 'usb') return 'USB: waiting for the Teensy...';
+    if (mode === 'pc') return 'PC APP: press Start in the desktop app';
     if (!sb) return 'BACKEND NOT CONFIGURED';
     if (!user) return 'LOG IN TO SEE LIVE DATA (or USB rig)';
     return watching ? `NO DATA - waiting for ${watching}` : 'NO DATA - pick a subject';
@@ -1080,6 +1083,11 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   }
 
   function showSubject() {
+    if (mode === 'pc') {
+      $('phase').textContent = 'PC APP'; $('phase').style.color = 'var(--good)';
+      $('phaseSub').textContent = `the desktop app on this computer (${pc && pc.source || 'rig'}) - stays on this PC, no cloud`;
+      return;
+    }
     if (mode === 'usb') {
       $('phase').textContent = 'USB'; $('phase').style.color = 'var(--good)';
       $('phaseSub').textContent = share ? `this computer's Teensy - shared live as ${share.subj}`
@@ -1105,12 +1113,17 @@ body.turn #top::after{animation:line .8s var(--ease) both}
         (share ? ` - shared as ${share.subj}` : '') + (running ? '' : ' (display paused)');
       col = stale ? 'var(--bad)' : running ? 'var(--good)' : 'var(--warn)';
     }
+    else if (mode === 'pc') {
+      const stale = !pc || Date.now() - pc.lastRx > LIVE_TIMEOUT_MS;
+      txt = stale ? 'status: PC app connected - no data (press Start in the app)' : `status: PC app - ${pc.source || 'rig'}` + (running ? '' : ' (display paused)');
+      col = stale ? 'var(--warn)' : running ? 'var(--good)' : 'var(--warn)';
+    }
     else if (mode === 'live')  { txt = `status: LIVE - subject ${subject}` + (running ? '' : ' (display paused)'); col = running ? 'var(--good)' : 'var(--warn)'; }
     else if (!sb)         { txt = 'status: backend not configured'; col = 'var(--bad)'; }
     else if (!user)       { txt = 'status: logged out - live data is private'; col = 'var(--dim)'; }
     else if (watching)    { txt = `status: waiting for ${watching}...`; col = 'var(--warn)'; }
     else                  { txt = 'status: logged in - no live stream'; col = 'var(--dim)'; }
-    $('plotTag').textContent = mode === 'live' ? 'LIVE - ' + subject : mode === 'usb' ? 'USB - this computer' : 'NO DATA';
+    $('plotTag').textContent = mode === 'live' ? 'LIVE - ' + subject : mode === 'usb' ? 'USB - this computer' : mode === 'pc' ? 'PC APP - this computer' : 'NO DATA';
     $('plotTag').style.color = mode !== 'off' ? 'var(--good)' : 'var(--dim)';
     showUser();
     if (s._txt === txt) return;
@@ -1119,7 +1132,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
 
   // ---- live rows: [t_ms, emg1..N, IMU1 acc xyz, gyro xyz, IMU2 acc xyz, gyro xyz]
   function onLive(msg, nbytes) {
-    if (mode === 'usb') return;          // the rig on this computer's USB wins over the channel
+    if (mode === 'usb' || mode === 'pc') return;   // the rig on this computer (USB or the desktop app) wins over the channel
     if (!msg || msg.v !== 1 || !Array.isArray(msg.rows) || msg.subject !== watching) return;
     const ne = Number(msg.nemg);
     if (!Number.isInteger(ne) || ne < 1 || ne > 12 || msg.rows.length > 500) return;
@@ -1169,10 +1182,11 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     const base = GLABEL[k] || k.toLowerCase().replace(/_/g, ' ');
     return (fist ? 'fist + ' : '') + base + (pos ? ' - hand ' + pos.replace(/_/g, ' ') : '');
   }
-  function onSay(msg) {
+  function onSay(msg, local) {          // local = from the desktop app on this computer (any subject)
+    const mine = msg && (local || msg.subject === watching);
     // conversation v2: {v, subject, kind:'cancel'|'place', method?, place?} (desktop app, phone app)
-    if (msg && msg.v === 1 && msg.subject === watching && typeof msg.kind === 'string' && msg.gesture === undefined) { convFromLive(msg); return; }
-    if (!msg || msg.v !== 1 || msg.subject !== watching || typeof msg.gesture !== 'string' || !GESTURE_RE.test(msg.gesture)) return;
+    if (mine && msg.v === 1 && typeof msg.kind === 'string' && msg.gesture === undefined) { convFromLive(msg); return; }
+    if (!mine || msg.v !== 1 || typeof msg.gesture !== 'string' || !GESTURE_RE.test(msg.gesture)) return;
     const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     if (!text) return;
     // MATLAB's clock, so the website and the phone show the same time; arrival time if missing or absurd
@@ -1433,7 +1447,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       }
       ctx.fillStyle = col; ctx.fillText(c.name, 6, j * lane + 13);
     });
-    if (mode === 'off' || (mode === 'usb' && filled === 0)) {
+    if (mode === 'off' || ((mode === 'usb' || mode === 'pc') && filled === 0)) {
       ctx.fillStyle = css('--dim'); ctx.textAlign = 'center';
       ctx.font = 'bold 16px ' + css('--font');
       ctx.fillText(placeholder(), W / 2, H / 2 + 5);
@@ -1453,7 +1467,13 @@ body.turn #top::after{animation:line .8s var(--ease) both}
         c.el.style.color = css(c.v); c.lbl.style.color = css(c.v);
       });
       const live = mode === 'live';
-      if (mode === 'usb' && usb) {
+      if (mode === 'pc' && pc) {
+        setStatus();
+        $('drops').textContent = `drops: ${pc.drops} | gaps: ${pc.gaps}`;
+        $('drops').style.color = pc.drops || pc.gaps ? 'var(--bad)' : 'var(--good)';
+        $('drops').title = 'drops / gaps counted by the desktop app since its Start';
+        $('diag').textContent = `diag: PC app (ws://127.0.0.1:${PC_PORT}) | ${pc.source || '-'} | subject ${pc.subject || '-'} | bytes ${pc.bytes} | rows ${rows} | packet ${pc.seq}`;
+      } else if (mode === 'usb' && usb) {
         setStatus();                     // shows 'no data' when the Teensy goes quiet
         $('drops').textContent = `drops: ${usb.drops} | gaps: ${usb.gaps}`;
         $('drops').style.color = usb.drops || usb.gaps ? 'var(--bad)' : 'var(--good)';
@@ -1500,6 +1520,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     try { await port.open({ baudRate: 115200, bufferSize: 1 << 20 }); }
     catch (e) { log('USB: could not open the Teensy - is the desktop app, MATLAB or the Arduino serial monitor using it? (' + e.message + ')'); return; }
     if (mode === 'live') goOffline('USB rig connected on this computer');
+    if (mode === 'pc') log('PC app: paused while the USB rig is read here');
     usb = { port, reader: null, closing: false, fw: '', fs: 0, nc: 0, lastT: NaN, gaps: 0, dropBase: null, drops: 0, dropTotal: 0,
             rows: 0, bytes: 0, carry: '', blk: [], lastRx: Date.now(), gapLogAt: 0 };
     mode = 'usb'; subject = ''; delay = null; setChannels(3);
@@ -1621,6 +1642,81 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   addEventListener('beforeunload', () => {
     if (share && sb) sb.from('sessions').update({ ended_at: new Date().toISOString() }).eq('id', share.id).then(() => {}, () => {});
   });
+
+  /* ---------- PC app: the Nidham desktop app on THIS computer serves its live rows on ws://127.0.0.1:9872
+     (rig on Wi-Fi or USB -> desktop app -> this page). Same messages as the cloud broadcast, so it plots like a
+     live subject. Never leaves this computer: no Supabase, no login. Connects only after a press of 'PC app'
+     (then again on the next visits), so other visitors' browsers never knock on their own 127.0.0.1. */
+  const PC_PORT = 9872, PC_KEY = 'nidham.pcFeed';
+  $('btnPc').onclick = () => { if (pc) pcClose('closed', true); else pcOpen(true); };
+
+  function pcOpen(byUser) {
+    if (pc) return;
+    let ws;
+    try { ws = new WebSocket(`ws://127.0.0.1:${PC_PORT}`); }
+    catch (e) { log('PC app: this browser blocks it - ' + e.message); return; }
+    pc = { ws, open: false, lastRx: 0, bytes: 0, seq: 0, drops: 0, gaps: 0, source: '', subject: '', byUser, retry: null };
+    $('btnPc').textContent = 'PC app...';
+    ws.onopen = () => {
+      if (!pc || pc.ws !== ws) return;
+      pc.open = true; localStorage.setItem(PC_KEY, '1');
+      $('btnPc').textContent = 'PC app: disconnect';
+      log('PC app: connected to the desktop app on this computer');
+    };
+    ws.onmessage = ev => {
+      if (!pc || pc.ws !== ws) return;
+      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (!msg || msg.v !== 1) return;
+      pc.bytes += ev.data.length;
+      if (msg.state === 'hello') {
+        pc.source = String(msg.source || '').slice(0, 30); pc.subject = String(msg.subject || '').slice(0, 12);
+        log(`PC app: ${msg.streaming ? 'streaming' : 'connected - press Start in the desktop app'}` + (pc.source ? ` (${pc.source})` : ''));
+      } else if (msg.state === 'streaming') pcRows(msg);
+      else if (msg.state === 'say' || msg.state === 'conv') { if (mode === 'pc') onSay(msg, true); }
+      else if (msg.state === 'stopped') log('PC app: the desktop app stopped sending');
+    };
+    ws.onclose = () => {
+      if (!pc || pc.ws !== ws) return;
+      const was = pc.open, again = localStorage.getItem(PC_KEY) === '1';
+      pcLeave();
+      pc = null; $('btnPc').textContent = 'PC app';
+      if (was) log('PC app: the desktop app closed or unticked "website on this PC"' + (again ? ' - trying again every 5 s' : ''));
+      else if (byUser) log('PC app: no desktop app found - open Nidham Desktop on this computer (box "website on this PC" ticked), then press PC app again');
+      if (again) pcRetry = setTimeout(() => { pcRetry = null; if (!pc && localStorage.getItem(PC_KEY) === '1') pcOpen(false); }, 5000);
+    };
+  }
+  let pcRetry = null;
+
+  function pcRows(msg) {
+    const ne = Number(msg.nemg);
+    if (!Number.isInteger(ne) || ne < 1 || ne > 12 || !Array.isArray(msg.rows) || msg.rows.length > 2000) return;
+    if (mode === 'usb') return;                     // the Teensy read by this page itself wins
+    if (mode !== 'pc' || CH.length !== ne + 2) {
+      if (mode === 'live') goOffline('PC app on this computer is streaming');
+      mode = 'pc'; subject = ''; delay = null; setChannels(ne);
+      log(`PC app: live data (${ne} EMG + 2 IMU, shown at ${Number(msg.fs) || 100} Hz) - stays on this computer`);
+    }
+    pc.lastRx = Date.now(); pc.seq = msg.seq | 0; pc.drops = msg.drops | 0; pc.gaps = msg.gaps | 0;
+    if (msg.source) pc.source = String(msg.source).slice(0, 30);
+    if (msg.subject) pc.subject = String(msg.subject).slice(0, 12);
+    if (running) plotRows(ne, msg.rows);
+  }
+
+  function pcLeave() {                              // back to the cloud view
+    if (mode !== 'pc') return;
+    mode = 'off'; setChannels(3); setStatus(); showSubject();
+  }
+
+  function pcClose(why, byUser) {
+    if (byUser) localStorage.removeItem(PC_KEY);
+    if (pcRetry) { clearTimeout(pcRetry); pcRetry = null; }
+    const p = pc; pc = null;
+    if (p) { try { p.ws.close(); } catch (e) {} }
+    pcLeave();
+    $('btnPc').textContent = 'PC app';
+    log('PC app: ' + why);
+  }
+  if (localStorage.getItem(PC_KEY) === '1') pcOpen(false);   // pressed on an earlier visit
 
   /* ---------- share the USB stream on the subject's private channel (same messages as the desktop app's broadcast) ---------- */
   $('cbShare').onchange = e => e.target.checked ? shareOn() : shareOff('stopped');
@@ -2552,7 +2648,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     if (a.every(v => v === 0)) return;                   // IMU not connected
     const now = performance.now();
     if (now - M.last > 2000) { n = 0; q0 = null; lastT = NaN; win.length = 0; if (wiz) wiz.t0 = now; }   // new stream
-    M.last = now; M.src = mode === 'usb' ? 'USB rig (this computer)' : 'Live (Supabase)';
+    M.last = now; M.src = mode === 'usb' ? 'USB rig (this computer)' : mode === 'pc' ? 'PC app (this computer)' : 'Live (Supabase)';
     let dt = (t - lastT)/1000; lastT = t;
     if (!(dt > 0.002 && dt < 0.1)) dt = 0.01;
     win.push([graw, Math.hypot(...a)]); if (win.length > 50) win.shift();

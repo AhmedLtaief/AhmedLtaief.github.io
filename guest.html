@@ -7,10 +7,10 @@
   <meta name="referrer" content="no-referrer">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Nidham talk">
+  <meta name="apple-mobile-web-app-title" content="GesTalk talk">
   <meta name="theme-color" content="#000000">
-  <title>Nidham - talk with me</title>
-  <!-- Guest page of a Nidham conversation (conversation v2, 25 Nov 2026). Opened from the QR code of the deaf user.
+  <title>GesTalk - talk with me</title>
+  <!-- Guest page of a GesTalk conversation (conversation v2, 25 Nov 2026). Opened from the QR code of the deaf user.
        No account, no install: an anonymous sign-in that can ONLY join the room of this link (room:<id>, migration 005).
        The room id is in the #fragment, so it is never sent to the web server. Nothing is saved in the cloud. -->
   <style>
@@ -63,7 +63,7 @@
       <label>Speech to text <select id="eng" aria-label="Speech to text engine">
         <option value="browser">This browser (fast)</option>
         <option value="whisper">Whisper on this phone (private)</option>
-        <option value="online">Online (Nidham server)</option>
+        <option value="online">Online (GesTalk server)</option>
       </select></label>
     </div>
     <div class="note" id="engNote"></div>
@@ -146,7 +146,7 @@
       if (!WSR) { $('engNote').className = 'warn'; $('engNote').textContent = 'This browser has no speech recognition. Choose Whisper (private, one download) or Online.'; }
       else $('engNote').textContent = 'Starts at once, no download. Your voice is sent to the company of this browser (for example Google or Apple) to be turned into text.';
     } else if (e === 'whisper') $('engNote').textContent = 'Your voice stays on this phone. The first time it downloads a speech model (checking the size...).';
-    else $('engNote').textContent = 'Your voice goes to the Nidham server and a speech service (OpenAI). Needs internet.';
+    else $('engNote').textContent = 'Your voice goes to the GesTalk server and a speech service (OpenAI). Needs internet.';
     if (e === 'whisper' && C) C.plan('base').then(p => { if ($('eng').value === 'whisper') $('engNote').textContent = p.cached
       ? 'Your voice stays on this phone. The model is already here: no download.'
       : `Your voice stays on this phone. First time: download of about ${Math.round(p.mb + p.runtimeMb)} MB (use Wi-Fi), then it works offline.`; }).catch(() => {});

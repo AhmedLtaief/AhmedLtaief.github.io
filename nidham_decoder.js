@@ -19,7 +19,7 @@
     let p = 0;
     const u8 = () => dv.getUint8(p++), u16 = () => { const v = dv.getUint16(p, true); p += 2; return v; };
     const i16 = () => { const v = dv.getInt16(p, true); p += 2; return v; }, f64 = () => { const v = dv.getFloat64(p, true); p += 8; return v; };
-    if (String.fromCharCode(u8(), u8(), u8(), u8()) !== 'NDM1') throw new Error('not a Nidham model file');
+    if (String.fromCharCode(u8(), u8(), u8(), u8()) !== 'NDM1') throw new Error('not a GesTalk model file');
     const m = { fs: u16(), nf: u16(), ncls: u16(), nm: u16(), nc: u16() };
     m.onThr = f64();
     for (const k of ['PRE_MS', 'FIST_PRE_MS', 'QUIET_AVG_MS', 'OFF_FRAC', 'QUIET_MS', 'RETURN_FRAC', 'MIN_ROT', 'MAX_MS', 'MIN_MS',

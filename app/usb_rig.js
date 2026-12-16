@@ -1,4 +1,4 @@
-// USB rig for the Nidham web app: read the Teensy plugged into THIS computer (Web Serial,
+// USB rig for the GesTalk web app: read the Teensy plugged into THIS computer (Web Serial,
 // Chrome / Edge on a computer - phones and Firefox / Safari cannot). Same logic as the
 // website's "USB rig" button (ahmedltaief.github.io, index.html).
 //   nidham_phd_fw 1.x: 25 columns at 2 kHz  t_us, IMU1 acc/mag/gyro, IMU2 acc/mag/gyro, emg1..3, imu1_t_us, imu2_t_us, drop_count

@@ -120,7 +120,7 @@
   R.testNotification = async function () {
     if (R.permission() !== 'granted') return 'notifications are not allowed yet';
     const r = await reg();
-    await r.showNotification('Nidham', { body: 'Test: this is how a ring looks when the phone is locked.', tag: 'nidham-ring' });
+    await r.showNotification('GesTalk', { body: 'Test: this is how a ring looks when the phone is locked.', tag: 'nidham-ring' });
     return 'shown';
   };
 

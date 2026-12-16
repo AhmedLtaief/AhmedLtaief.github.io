@@ -1,4 +1,4 @@
-/* Nidham offline worker (Dec 2026). Lets the installed app open without a network.
+/* GesTalk offline worker (Dec 2026). Lets the installed app open without a network.
    Scope: the app folder. The push worker keeps its own scope (push/) and is never touched here.
    - App files (html, js, json): network first, so a new deploy shows at once; the cache is the offline fallback.
    - Files that never change for a version (fonts, images, wasm, the 3D hand): cache first.

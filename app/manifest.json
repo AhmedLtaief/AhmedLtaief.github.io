@@ -1,8 +1,8 @@
 {
     "id": "./",
-    "name": "Nidham",
-    "short_name": "Nidham",
-    "description": "Nidham EMG + IMU live monitoring",
+    "name": "GesTalk",
+    "short_name": "GesTalk",
+    "description": "GesTalk EMG + IMU live monitoring",
     "lang": "en",
     "start_url": ".",
     "scope": ".",

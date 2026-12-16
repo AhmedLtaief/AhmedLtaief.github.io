@@ -101393,7 +101393,7 @@ A.Sf.prototype={
 F(a){return new A.B5(new A.akr(),null)}}
 A.akr.prototype={
 $1(a){var s=A.aZR(),r=A.aZR(),q=$.Q.a?B.a5g:B.Ex
-return new A.rR(B.Fv,new A.akq(),"Nidham",s,r,q,!1,B.HB,null)},
+return new A.rR(B.Fv,new A.akq(),"GesTalk",s,r,q,!1,B.HB,null)},
 $S:613}
 A.akq.prototype={
 $2(a,b){return new A.j1(b==null?B.ae:b,null)},
@@ -101634,7 +101634,7 @@ o=A.a_("Open the dialer",d,d,d,d,p,d,d)
 o=A.b2(A.b([A.GF(B.a4,d,new A.axv(c),A.a_('The gesture shows a big "Call" button. One tap starts the call: browsers never call by themselves.',d,d,d,d,n,d,d),o,b.e.a),s.$1(6),A.bC(A.b([A.bU(A.jb(d,B.ba,!1,d,!0,B.C,d,A.ky(),c.gvR(),d,d,d,d,d,2,B.OR,B.a1,!0,d,!0,d,!1,d,B.b4,d,d,d,d,d,d,40,d,1,d,d,!1,"\u2022",d,d,d,d,d,!1,d,d,!1,d,!0,d,B.bt,d,d,d,d,d,d,d,d,d,d,d,d,!0,B.a8,d,B.bX,d,d,d,d),1),B.hz,A.bU(A.jb(d,B.ba,!1,d,!0,B.C,d,A.ky(),c.gwG(),d,d,d,d,d,2,B.OP,B.a1,!0,d,!0,d,!1,d,B.b4,d,d,d,d,B.cq,d,25,d,1,d,d,!1,"\u2022",d,d,d,d,d,!1,d,d,!1,d,!0,d,B.bt,d,d,d,d,d,d,d,d,d,d,d,d,!0,B.a8,d,B.bX,d,d,d,d),1)],r),B.ad,B.j,B.l,0),A.x8(B.Oc,B.a4x,new A.axw(c),d)],r),B.T,d,B.j,B.l)
 m=s.$1(20)
 p=A.a_("Send a notification",d,d,d,d,p,d,d)
-k=A.a_('"<your name> needs you" on the friend\'s phone, even when it is locked. The friend needs a Nidham account, must accept your invite and turn on notifications.',d,d,d,d,n,d,d)
+k=A.a_('"<your name> needs you" on the friend\'s phone, even when it is locked. The friend needs a GesTalk account, must accept your invite and turn on notifications.',d,d,d,d,n,d,d)
 j=b.f.a
 l=b.r
 p=A.b([A.GF(B.a4,d,l.a==null?d:new A.axx(c),k,p,j)],r)
@@ -101670,7 +101670,7 @@ i=A.a_(m?"linked":"waiting for them to accept",d,d,d,d,n,d,d)
 o=c.z?d:new A.axs(c,o)
 q.push(A.RL(!1,B.a4,d,d,!0,d,d,d,!0,d,l,d,d,d,d,d,!1,d,d,d,d,i,d,j,A.iU(d,d,d,A.ca(B.mv,k.r,d,d),d,d,o,d,d,d,"Remove"),d))}if(J.qt(b.a)&&J.qt(a.a))q.push(new A.aN(B.fO,A.a_("No friends yet.",d,d,d,d,n,d,d),d))
 q.push(s.$1(6))
-b=A.bU(A.jb(d,B.ba,!1,d,!0,B.C,d,A.ky(),c.x,d,d,d,d,d,2,B.ON,B.a1,!0,d,!0,d,!1,d,B.b4,d,d,d,d,B.hG,d,d,d,1,d,d,!1,"\u2022",d,d,d,d,d,!1,d,d,!1,d,!0,d,B.bt,d,d,d,d,d,d,d,d,d,d,d,d,!0,B.a8,d,B.bX,d,d,d,d),1)
+b=A.bU(A.jb(d,B.ba,!1,d,!0,B.C,d,A.ky(),c.x,d,d,d,d,d,2,B.OM,B.a1,!0,d,!0,d,!1,d,B.b4,d,d,d,d,B.hG,d,d,d,1,d,d,!1,"\u2022",d,d,d,d,d,!1,d,d,!1,d,!0,d,B.bt,d,d,d,d,d,d,d,d,d,d,d,d,!0,B.a8,d,B.bX,d,d,d,d),1)
 q.push(A.bC(A.b([b,B.bx,new A.wn(B.a7o,!1,c.z?d:new A.axt(c),d,d,d,d,B.o,d,!1,d,!0,d,B.a4Z,d)],r),B.r,B.j,B.l,0))
 a0.push(new A.cY(A.b2(q,B.T,d,B.j,B.l),B.LS,d,d,d,d))
 a0.push(s.$1(20))
@@ -102025,7 +102025,7 @@ b=a0.TK(a3,q,220)
 h=a0.y
 if(h.length===0){h=a0.f
 a=a0.r
-h=h==="online"?"Online: each sentence is sent to the Nidham server. ("+a+")":"Whisper and the translation run inside this browser. The sound never leaves the phone. ("+a+")"}h=m.$1(A.b2(A.b([l,B.cG,i,B.f1,new A.a_j(g,c,a1),B.cG,b,B.cn,A.a_(h,a1,a1,a1,a1,o,a1,a1)],f),B.T,a1,B.j,B.l))
+h=h==="online"?"Online: each sentence is sent to the GesTalk server. ("+a+")":"Whisper and the translation run inside this browser. The sound never leaves the phone. ("+a+")"}h=m.$1(A.b2(A.b([l,B.cG,i,B.f1,new A.a_j(g,c,a1),B.cG,b,B.cn,A.a_(h,a1,a1,a1,a1,o,a1,a1)],f),B.T,a1,B.j,B.l))
 b=A.b([B.Ye,new A.cY(a0.avu(a5),B.LV,a1,a1,a1,a1)],f)
 if(p.r.d)B.b.L(b,A.b([B.bV,a0.TI()],f))
 return A.RM(A.b([k,j,B.a_9,r,B.cH,h,B.E1,m.$1(A.b2(b,B.T,a1,B.j,B.l))],f),B.qO,B.d8,a1,!1)},
@@ -102212,7 +102212,7 @@ $S:40}
 A.ayG.prototype={
 $0(){var s=this.a
 s.as=A.n(t.N,t.z)
-s.w="Online: nothing to download. Each sentence goes to the Nidham server, then to a speech service (OpenAI) and to Claude (Anthropic) for the meaning and translation. Needs internet; costs money per minute."},
+s.w="Online: nothing to download. Each sentence goes to the GesTalk server, then to a speech service (OpenAI) and to Claude (Anthropic) for the meaning and translation. Needs internet; costs money per minute."},
 $S:0}
 A.ayH.prototype={
 $0(){var s,r,q=this.a,p=q.as=this.b,o=J.c(p.h(0,"device"),"webgpu"),n=J.c(p.h(0,"cached"),!0),m=q.f
@@ -103611,7 +103611,7 @@ s=this.e
 s.V$=r
 s.K$=0
 this.ar()},
-F(a){var s=this,r=null,q=A.N(a),p=A.f1(A.cc(r,A.aUj("assets/logo/nidham_logo.png",B.fT,84,84),B.o,r,B.Gd,r,84,r,r,r,r,84),r,r),o=q.ok,n=A.a_("Nidham",r,r,r,r,o.c,B.aR,r),m=A.a_("EMG + IMU LIVE MONITORING",r,r,r,r,A.cW(r,11,B.n).qh(2),B.aR,r),l=$.Q,k=t.p
+F(a){var s=this,r=null,q=A.N(a),p=A.f1(A.cc(r,A.aUj("assets/logo/nidham_logo.png",B.fT,84,84),B.o,r,B.Gd,r,84,r,r,r,r,84),r,r),o=q.ok,n=A.a_("GesTalk",r,r,r,r,o.c,B.aR,r),m=A.a_("EMG + IMU LIVE MONITORING",r,r,r,r,A.cW(r,11,B.n).qh(2),B.aR,r),l=$.Q,k=t.p
 l=A.b2(A.b([p,B.cH,n,B.e5,m,B.bV,A.cc(r,r,B.o,r,new A.bj(r,r,r,r,r,new A.fS(B.d7,B.hT,B.b3,A.b([l.w,l.y,l.z],t.g),r,r),B.G),r,2,r,r,r,r,96)],k),B.r,r,B.j,B.l)
 m=A.jb(r,B.Sq,!1,r,!0,B.C,r,A.ky(),s.d,r,r,r,r,r,2,B.OO,B.a1,!0,r,!0,r,!1,r,B.b4,r,r,r,r,B.hG,r,r,r,1,r,r,!1,"\u2022",r,r,r,r,r,!1,r,r,!1,r,!0,r,B.bt,r,r,r,r,r,r,r,r,r,r,r,r,!0,B.a8,r,B.bX,r,B.Er,r,r)
 n=s.r
@@ -103712,7 +103712,7 @@ o=A.b([],q)
 for(n=0;n<c.geZ().length;++n)o.push(new A.OM(A.a_(c.geZ()[n].b,b,b,b,b,b,b,b),new A.aF_(c,n),n===c.w,b))
 o.push(new A.NJ(A.ca(B.rx,$.Q.w,b,18),B.a53,new A.aF5(c),b))
 s=A.b([B.Y6,p,B.bV,A.ns(B.bz,o,B.cs,8,8)],q)
-if(a0!=null){p=A.bU(A.jb(b,B.ba,!1,b,!0,B.C,b,A.ky(),c.Q,b,b,b,b,b,2,B.OM,B.a1,!0,b,!0,b,!1,b,B.b4,b,b,b,b,b,b,40,b,1,b,b,!1,"\u2022",b,new A.aF6(c,a0),b,b,b,!1,b,b,!1,b,!0,b,B.bt,b,b,b,b,b,b,b,b,b,b,b,b,!0,B.a8,b,B.bX,b,b,b,b),1)
+if(a0!=null){p=A.bU(A.jb(b,B.ba,!1,b,!0,B.C,b,A.ky(),c.Q,b,b,b,b,b,2,B.ON,B.a1,!0,b,!0,b,!1,b,B.b4,b,b,b,b,b,b,40,b,1,b,b,!1,"\u2022",b,new A.aF6(c,a0),b,b,b,!1,b,b,!1,b,!0,b,B.bt,b,b,b,b,b,b,b,b,b,b,b,b,!0,B.a8,b,B.bX,b,b,b,b),1)
 o=c.w
 m=A.iU(b,b,b,B.O0,b,b,o===0?b:new A.aF7(c),b,b,b,"Move earlier")
 p=A.b([A.bC(A.b([p,m,A.iU(b,b,b,B.O3,b,b,o>=c.geZ().length-1?b:new A.aF8(c),b,b,b,"Move later"),A.iU($.Q.Q,b,b,B.NZ,b,b,new A.aF9(c,a0),b,b,b,"Delete place")],q),B.ad,B.j,B.l,0),B.e4],q)
@@ -104679,7 +104679,7 @@ return A.m(g.iN(0,l),$async$yt)
 case 7:s=8
 return A.m(n.qZ(),$async$yt)
 case 8:l=A.i(h)
-q="Invite saved. Your friend signs in to Nidham with "+l+", opens Account -> Call a friend and taps Accept."
+q="Invite saved. Your friend signs in to GesTalk with "+l+", opens Account -> Call a friend and taps Accept."
 s=1
 break
 p=2
@@ -104964,7 +104964,7 @@ if(n===l.r.a){l.aDB()
 return}m=A.jE(l.d[l.e].c.h(0,n),200)
 if(m.length!==0)o=m}l.a7r(o,"live")},
 aGW(){var s=this.b,r=s.length===0?new A.c_(Date.now(),0,!1):B.b.ga5(s).a
-return"Nidham conversation - "+A.alU(r)+"/"+A.alV(r)+"/"+A.xt(r)+"\n\n"+new A.a7(s,new A.a9F(new A.a9G()),A.a5(s).i("a7<1,k>")).bl(0,"\n")+"\n"},
+return"GesTalk conversation - "+A.alU(r)+"/"+A.alV(r)+"/"+A.xt(r)+"\n\n"+new A.a7(s,new A.a9F(new A.a9G()),A.a5(s).i("a7<1,k>")).bl(0,"\n")+"\n"},
 aGI(){var s,r,q,p,o,n,m=A.b([],t.Mq)
 for(s=this.b,r=s.length,q=t.N,p=t.K,o=0;o<s.length;s.length===r||(0,A.E)(s),++o){n=s[o]
 m.push(A.X(["at",n.a.a,"who",n.b,"text",n.c,"struck",n.e],q,p))}return B.X.ov(m,null)},
@@ -113839,8 +113839,8 @@ B.OI=new A.mu("\ufffc",null,null,null,!0,!0,B.aq)
 B.OJ=new A.mv(null,null,null,null,null,null,null,null,null,B.mp,B.kS,!1,null,!1,null,null,null,null,null,null,null,null,!1,null,null,null,null,null,null,null,null,null,null,null,!1,null,null)
 B.OK=new A.fR(null,null,null,"Their email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.OL=new A.fR(null,null,null,"Save as a contact",null,null,null,"a link that keeps working",null,null,"for example Mum",null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.OM=new A.fR(null,null,null,"Name of the place",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
-B.ON=new A.fR(null,null,null,"Friend's Nidham email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,!0,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.OM=new A.fR(null,null,null,"Friend's GesTalk email",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,!0,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
+B.ON=new A.fR(null,null,null,"Name of the place",null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.a96=new A.fR(null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,!0,!1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,!0,null,null,null,null)
 B.MM=new A.av(58308,"MaterialIcons",!1)
 B.Of=new A.cB(B.MM,null,null,null,null)

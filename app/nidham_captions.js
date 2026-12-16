@@ -1,4 +1,4 @@
-/* Nidham live captions: microphone -> Whisper (in a worker, in this browser) -> text.
+/* GesTalk live captions: microphone -> Whisper (in a worker, in this browser) -> text.
    Audio never leaves the device. Model files come once from huggingface.co and stay in the browser cache.
    Used by the website (index.html, Conversation tab) and the phone app's web build (lib/screens/conversation_screen.dart).
 
@@ -283,7 +283,7 @@
     } finally { running = false; }
     if (finals.length) pump(false);
   }
-  /* ---------- online mode: speech piece -> Nidham server (Supabase Edge Function 'captions') ----------
+  /* ---------- online mode: speech piece -> GesTalk server (Supabase Edge Function 'captions') ----------
      The server sends the audio to a speech service and the text to Claude, which translates the MEANING
      (slang, idioms, Tunisian darija). Needs internet and a logged-in user. */
   let cloud = null, recent = [];

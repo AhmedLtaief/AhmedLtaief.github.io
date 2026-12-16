@@ -237,7 +237,7 @@
   // items: [{at, who: 'me'|'them', text, struck}]
   function toText(items) {
     const d = items.length ? new Date(items[0].at) : new Date();
-    return `Nidham conversation - ${d.toLocaleDateString()}\n\n` +
+    return `GesTalk conversation - ${d.toLocaleDateString()}\n\n` +
       items.map(i => `${hm(i.at)}  ${i.who === 'me' ? 'Me' : 'They'}: ${i.struck ? '(cancelled) ' : ''}${i.text}`).join('\n') + '\n';
   }
   function download(text, name) {
@@ -248,7 +248,7 @@
   }
   async function share(text, name) {                    // system share sheet when there is one, else a .txt download
     if (navigator.share) {
-      try { await navigator.share({ title: 'Nidham conversation', text }); return 'shared'; }
+      try { await navigator.share({ title: 'GesTalk conversation', text }); return 'shared'; }
       catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
     }
     download(text, name); return 'downloaded';

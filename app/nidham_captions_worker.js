@@ -1,4 +1,4 @@
-// Nidham live captions - Whisper runs HERE, in a worker inside the browser.
+// GesTalk live captions - Whisper runs HERE, in a worker inside the browser.
 // Audio never leaves the device: only the model files are downloaded (once, then cached by the browser).
 // Messages in:  {type:'load', model, device, dtype} | {type:'run', id, audio(Float32Array 16 kHz), lang, final}
 // Translation (opus-mt, CPU): {type:'loadMt', model} -> {type:'mtReady', model, ms, error?}; {type:'mt', id, steps, text} -> {type:'mtText', id, text, ms, error?}

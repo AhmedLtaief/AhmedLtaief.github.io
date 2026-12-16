@@ -362,7 +362,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     <button id="btnTheme" type="button" hidden>Theme</button>
     <button id="btnApp" type="button" title="Open the GesTalk phone app" onclick="location.href='app/'">App</button>
     <button id="btnUsb" type="button">USB rig</button>
-    <button id="btnPc" type="button" title="Live data from the Nidham desktop app on THIS computer (rig on Wi-Fi or USB) - no cloud">PC app</button>
+    <button id="btnPc" type="button" title="Live data from the GesTalk desktop app on THIS computer (rig on Wi-Fi or USB) - no cloud">PC app</button>
     <button id="btnLogin" type="button">Log in</button>
   </div>
 </header>
@@ -1000,7 +1000,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   let mode = 'off', lastLive = 0, subject = '', watching = '', channel = null;
   let user = null, role = '', liveList = [];
   let usb = null, share = null;          // Teensy on this computer's USB (Web Serial) / its stream sent to the channel
-  let pc = null;                         // the Nidham desktop app on this computer (ws://127.0.0.1:9872, no cloud)
+  let pc = null;                         // the GesTalk desktop app on this computer (ws://127.0.0.1:9872, no cloud)
   let liveInfo = { drops: 0, gaps: 0, seq: 0, rig: '' }, delay = null;   // delay: s from MATLAB to this page
   const valuesEl = $('values');
 
@@ -1643,7 +1643,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     if (share && sb) sb.from('sessions').update({ ended_at: new Date().toISOString() }).eq('id', share.id).then(() => {}, () => {});
   });
 
-  /* ---------- PC app: the Nidham desktop app on THIS computer serves its live rows on ws://127.0.0.1:9872
+  /* ---------- PC app: the GesTalk desktop app on THIS computer serves its live rows on ws://127.0.0.1:9872
      (rig on Wi-Fi or USB -> desktop app -> this page). Same messages as the cloud broadcast, so it plots like a
      live subject. Never leaves this computer: no Supabase, no login. Connects only after a press of 'PC app'
      (then again on the next visits), so other visitors' browsers never knock on their own 127.0.0.1. */
@@ -1681,7 +1681,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       pcLeave();
       pc = null; $('btnPc').textContent = 'PC app';
       if (was) log('PC app: the desktop app closed or unticked "website on this PC"' + (again ? ' - trying again every 5 s' : ''));
-      else if (byUser) log('PC app: no desktop app found - open Nidham Desktop on this computer (box "website on this PC" ticked), then press PC app again');
+      else if (byUser) log('PC app: no desktop app found - open GesTalk Desktop on this computer (box "website on this PC" ticked), then press PC app again');
       if (again) pcRetry = setTimeout(() => { pcRetry = null; if (!pc && localStorage.getItem(PC_KEY) === '1') pcOpen(false); }, 5000);
     };
   }

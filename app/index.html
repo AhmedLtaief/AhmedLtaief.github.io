@@ -84,6 +84,25 @@
   <script src="nidham_captions.js?v=6"></script>
   <script src="nidham_conv.js?v=3"></script>
   <script src="nidham_ring.js?v=3"></script>
+  <script>
+    /* iPhone home-screen app (Dec 2026): reopened from the home screen, iOS can hand the page a wrong size or
+       a shifted position, and then taps on the bottom tabs land in the wrong place. On every open / return:
+       put the page back at the top and make Flutter measure the screen again. Harmless elsewhere. */
+    (function () {
+      var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      if (!standalone) return;
+      function fix() {
+        if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+        window.dispatchEvent(new Event('resize'));
+      }
+      function soon() { [50, 300, 1000, 2500].forEach(function (ms) { setTimeout(fix, ms); }); }
+      window.addEventListener('pageshow', soon);
+      window.addEventListener('orientationchange', soon);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') soon(); });
+      window.addEventListener('scroll', function () { if (window.scrollY) window.scrollTo(0, 0); }, { passive: true });
+      soon();
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

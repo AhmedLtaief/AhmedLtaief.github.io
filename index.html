@@ -1994,7 +1994,9 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   let places = [], placeI = 0, editI = 0, placesGone = [], livePlace = '';
   let cset = { next_cmd: 'SQUEEZE', cancel_fist: true, cancel_shake: true, cancel_button: true, shake_rate: 5 };
   let room = null;                                 // {id, kind, name, ch, ok, guest}
-  const curPlace = () => (places.length ? places[placeI].name : livePlace);
+  // the desktop app's place wins: it picks the words (sends its place with every word and on each change)
+  const curPlace = () => (livePlace || (places.length ? places[placeI].name : ''));
+  function setLive(p) { livePlace = p; const i = places.findIndex(x => x.name === p); if (i >= 0) placeI = i; showPlace(); }
   const hostVoice = () => !(room && room.guest);   // two phones: the guest's phone reads aloud, not this one
 
   function convSaid(text, how, t, extra) {
@@ -2049,7 +2051,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   // a rig command decoded HERE (USB): the place's word, or the next place
   function convCommand(name, how) {
     if (places.length && name === cset.next_cmd) {
-      if (places.length > 1) { placeI = (placeI + 1) % places.length; showPlace(); roomSend({ kind: 'place', place: curPlace() }); log('place -> ' + curPlace()); }
+      if (places.length > 1) { placeI = (placeI + 1) % places.length; livePlace = ''; showPlace(); roomSend({ kind: 'place', place: curPlace() }); log('place -> ' + curPlace()); }
       return;
     }
     const w = places.length ? NC.clean(places[placeI].words[name] || '', NC.WORD_MAX) : '';
@@ -2059,12 +2061,12 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   function convFromLive(msg) {
     if (msg.kind === 'cancel') convCancel(['fist', 'shake', 'button'].includes(msg.method) ? msg.method : 'button', 'live');
     else if (msg.kind === 'place' && typeof msg.place === 'string' && msg.place.trim()) {
-      livePlace = msg.place.trim().slice(0, 40); if (!places.length) showPlace(); roomSend({ kind: 'place', place: livePlace });
+      setLive(msg.place.trim().slice(0, 40)); roomSend({ kind: 'place', place: livePlace });
     }
   }
   // a sentence from the subject's channel: the desktop app with places sends its place; an older one does not
   function convFromSay(msg, text, how, t) {
-    if (typeof msg.place === 'string' && msg.place.trim()) { livePlace = msg.place.trim().slice(0, 40); if (!places.length) showPlace(); }
+    if (typeof msg.place === 'string' && msg.place.trim()) { const p = msg.place.trim().slice(0, 40); if (p !== livePlace) { setLive(p); roomSend({ kind: 'place', place: p }); } }
     else if (places.length) {
       const base = msg.gesture.split('@')[0];
       if (base === cset.next_cmd) { convCommand(base, how); return; }
@@ -2106,7 +2108,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     const list = $('placeList'); list.innerHTML = '';
     places.forEach((p, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.className = i === editI ? 'on' : '';
-      b.onclick = () => { editI = i; placeI = i; showPlace(); roomSend({ kind: 'place', place: curPlace() }); renderPlaces(); };
+      b.onclick = () => { editI = i; placeI = i; livePlace = ''; showPlace(); roomSend({ kind: 'place', place: curPlace() }); renderPlaces(); };
       list.appendChild(b);
     });
     if (!places.length) list.textContent = 'No places yet. Press "New place". Without places, the sentences of the desktop app are used.';

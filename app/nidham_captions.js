@@ -82,20 +82,28 @@
       return has('encoder_model' + SUFFIX[dt.encoder_model]) && has('decoder_model_merged' + SUFFIX[dt.decoder_model_merged]);
     } catch (e) { return false; }
   }
+  // iPhone / iPad (WebKit): the GPU path (fp32 encoder, ~200 MB for base) is more memory than iOS gives a
+  // home-screen web app, so WebKit kills and reloads the page (Wael, 17 Dec). There: always CPU, q8.
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   async function plan(m, forceDev) {
     if (m === 'online') return { device: 'cloud', online: true, mb: 0, runtimeMb: 0, cached: true, ready: !!cloud };
-    const g = await gpu(), dev = forceDev || (g.ok ? 'webgpu' : 'wasm'), dt = dtypeFor(dev, g.f16, m), t = MB[m];
+    const g = IOS ? { ok: false, f16: false } : await gpu(), dev = forceDev || (g.ok ? 'webgpu' : 'wasm'), dt = dtypeFor(dev, g.f16, m), t = MB[m];
     const mb = Math.round(t[dt.encoder_model][0] + t[dt.decoder_model_merged][1]);
     return { device: dev, dtype: dt, mb, runtimeMb: RUNTIME_MB, cached: await isCached(m, dt),
-             warn: m === 'large-v3-turbo' && dev !== 'webgpu' ? 'No GPU here: this model is too big and too slow on the CPU. Pick base or small.' : '' };
+             warn: IOS && (m === 'small' || m === 'large-v3-turbo') ? 'Too big for iPhone: the app may reload. Pick tiny or base.'
+                 : m === 'large-v3-turbo' && dev !== 'webgpu' ? 'No GPU here: this model is too big and too slow on the CPU. Pick base or small.' : '' };
   }
 
   /* ---------- worker ---------- */
   let pending = new Map(), nextId = 1;
   function newWorker() {
-    const w = new Worker(new URL('nidham_captions_worker.js?v=5', SRC || location.href), { type: 'module' });
+    const w = new Worker(new URL('nidham_captions_worker.js?v=6', SRC || location.href), { type: 'module' });
     w.onmessage = e => onWorker(e.data);
-    w.onerror = e => emit({ type: 'info', msg: 'worker error: ' + (e.message || e) });
+    w.onerror = e => {
+      const msg = 'worker error: ' + (e.message || 'the phone stopped it (memory?)');
+      emit({ type: 'info', msg });
+      const p = pending.get('load'); pending.delete('load'); p && p({ type: 'error', msg });
+    };
     return w;
   }
   function onWorker(m) {
@@ -125,11 +133,17 @@
     loading = (async () => {
       if (worker) { worker.terminate(); worker = null; }
       ready = false; model = m;
+      // ask the browser to keep the model files (iPhone may delete site data it thinks is not needed)
+      try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
       let p = await plan(m);
       for (;;) {
         setState('loading', `whisper-${m} on ${p.device === 'webgpu' ? 'GPU (WebGPU)' : 'CPU (wasm)'}`);
         worker = newWorker();
-        const r = await new Promise(res => { pending.set('load', res); worker.postMessage({ type: 'load', model: m, device: p.device, dtype: p.dtype }); });
+        const r = await new Promise(res => {
+          pending.set('load', res); worker.postMessage({ type: 'load', model: m, device: p.device, dtype: p.dtype });
+          // a worker that dies with no message (iPhone, out of memory) would leave the button waiting for ever
+          setTimeout(() => { if (pending.get('load') === res) { pending.delete('load'); res({ type: 'error', msg: 'no answer from whisper after 3 minutes (phone out of memory?)' }); } }, 180000);
+        });
         if (r.type === 'ready') { device = p.device; ready = true; setState(stream ? (paused ? 'paused' : 'listening') : 'ready'); return { device, ms: r.ms }; }
         worker.terminate(); worker = null;
         // CPU retry only for a real GPU problem: not after a network error, and never for turbo (1.1 GB on the CPU)
@@ -174,7 +188,7 @@
              ready: steps.every(st => mtLoaded.has(st.model)) };
   }
   function mtNewWorker() {
-    const w = new Worker(new URL('nidham_captions_worker.js?v=5', SRC || location.href), { type: 'module' });
+    const w = new Worker(new URL('nidham_captions_worker.js?v=6', SRC || location.href), { type: 'module' });
     w.onmessage = e => {
       const m = e.data;
       if (m.type === 'progress') emit({ type: 'progress', what: 'translation', pct: m.pct, loaded: m.loaded, total: m.total });
@@ -353,26 +367,41 @@
     for (let i = 0; i < out.length; i++) { const x = i * r, k = Math.floor(x), t = x - k; out[i] = a[k] * (1 - t) + (a[k + 1] || 0) * t; }
     return out;
   }
+  // iPhone: an AudioContext made after a long wait (model loading) starts asleep ('suspended') and gets no sound.
+  // wake it now, and again on the next touch if Safari still says no
+  function wakeCtx() {
+    if (!ctx || ctx.state !== 'suspended') return;
+    ctx.resume().catch(() => {});
+    const again = () => { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
+    document.addEventListener('touchend', again, { once: true }); document.addEventListener('click', again, { once: true });
+  }
   async function start(code) {
     setLang(code);
     if (stream) { resume(); return ''; }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) { setState(ready ? 'ready' : 'idle', 'microphone refused: ' + e.message); return 'microphone: ' + e.message; }
-    try { ctx = new AudioContext({ sampleRate: SR }); } catch (e) { ctx = new AudioContext(); }
-    rate = ctx.sampleRate;
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
-    src = ctx.createMediaStreamSource(stream);
-    node = new AudioWorkletNode(ctx, 'nidham-cap');
-    node.port.onmessage = e => audioIn(e.data);
-    src.connect(node);                                    // not to the speakers
+    try {
+      try { ctx = new AudioContext({ sampleRate: SR }); } catch (e) { ctx = new AudioContext(); }
+      wakeCtx();
+      rate = ctx.sampleRate;
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+      src = ctx.createMediaStreamSource(stream);
+      node = new AudioWorkletNode(ctx, 'nidham-cap');
+      node.port.onmessage = e => audioIn(e.data);
+      src.connect(node);                                  // not to the speakers
+      wakeCtx();
+    } catch (e) {
+      stop();
+      return 'sound: ' + (e.message || e);
+    }
     paused = false; seg = null; pre = []; carry = new Float32Array(0);
     try { wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; }
     setState('listening');
     return '';
   }
   function pause() { if (!stream) return; paused = true; seg = null; pre = []; setState('paused'); }
-  function resume() { if (!stream) return; paused = false; setState('listening'); if (ctx.state === 'suspended') ctx.resume(); }
+  function resume() { if (!stream) return; paused = false; setState('listening'); wakeCtx(); }
   function stop() {
     if (stream) stream.getTracks().forEach(t => t.stop());
     try { src && src.disconnect(); node && node.disconnect(); } catch (e) {}

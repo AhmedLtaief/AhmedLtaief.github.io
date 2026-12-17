@@ -4,9 +4,9 @@
    - Files that never change for a version (fonts, images, wasm, the 3D hand): cache first.
    - Never cached: Supabase (data, auth, realtime), anything not GET, the speech/translation models
      (they have their own cache), and the push worker. */
-const VERSION = 'nidham-offline-v2';
+const VERSION = 'nidham-offline-v3';
 const SHELL = ['./', 'index.html', 'manifest.json', 'favicon.png', 'icons/Icon-192.png', 'flutter_bootstrap.js', 'flutter.js',
-  'main.dart.js', 'version.json', 'usb_rig.js', 'nidham_captions.js?v=5', 'nidham_conv.js?v=2', 'nidham_ring.js?v=2',
+  'main.dart.js', 'version.json', 'usb_rig.js', 'nidham_captions.js?v=7', 'nidham_conv.js?v=2', 'nidham_ring.js?v=2',
   'assets/FontManifest.json', 'assets/AssetManifest.bin.json', 'assets/AssetManifest.bin', 'assets/NOTICES',
   // Flutter's engine (only present when the build keeps it local; missing files are skipped)
   'canvaskit/canvaskit.js', 'canvaskit/canvaskit.wasm', 'canvaskit/chromium/canvaskit.js', 'canvaskit/chromium/canvaskit.wasm',

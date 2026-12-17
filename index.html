@@ -302,7 +302,10 @@ body.mofocus[data-page="motion"] #moBar{display:flex}
 body.mocount[data-page="motion"] #moCount{display:grid}
 #moCount b{display:block;font-family:'Space Grotesk',var(--font);font-weight:700;font-size:clamp(64px,12vw,140px);line-height:1;margin-bottom:14px;color:var(--imu)}
 #moCount span{font:500 18px var(--mono);color:var(--ink);background:rgba(10,14,20,.6);padding:6px 12px;border-radius:10px}
-#motion .panel{max-width:440px} #motion .kv b{font:600 15px var(--mono);color:var(--ink)} #motion select{min-width:0} #conversation .num{background:var(--emg1)} #mode .num{background:var(--emg2)} #projects .num{background:var(--imu)} #contact .num{background:#CC79A7}
+#motion .panel{max-width:440px} #motion .kv b{font:600 15px var(--mono);color:var(--ink)} #motion select{min-width:0} #conversation .num{background:var(--emg1)} #mode .num{background:var(--emg2)} #projects .num{background:var(--imu)} #contact .num{background:#CC79A7} #presentation .num{background:#E69F00}
+#presentation{grid-template-columns:minmax(0,1fr)} #presList{display:grid;gap:6px;margin-top:8px}
+#presList .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} #presList .row .nm{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#presView{width:100%;height:78vh;border:1px solid var(--border);border-radius:12px;background:#111;display:block}
 .pagehead h2{font-size:clamp(34px,5vw,64px)}
 .pagehead .bar{display:block;height:3px;width:0;margin-top:14px;border-radius:3px;background:linear-gradient(90deg,var(--emg1),var(--emg2),var(--imu));transition:width 1.4s var(--ease,cubic-bezier(.2,.8,.2,1)) .2s}
 .pagehead.in .bar{width:min(220px,40vw)}
@@ -355,6 +358,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     <button class="tab" role="tab" id="tab-motion" aria-controls="motion" aria-selected="false" tabindex="-1">3D Live</button>
     <button class="tab" role="tab" id="tab-conversation" aria-controls="conversation" aria-selected="false" tabindex="-1">Conversation</button>
     <button class="tab" role="tab" id="tab-mode" aria-controls="mode" aria-selected="false" tabindex="-1">Mode</button>
+    <button class="tab" role="tab" id="tab-presentation" aria-controls="presentation" aria-selected="false" tabindex="-1" hidden>Presentation</button>
     <button class="tab" role="tab" id="tab-projects" aria-controls="projects" aria-selected="false" tabindex="-1">Projects</button>
     <button class="tab" role="tab" id="tab-contact" aria-controls="contact" aria-selected="false" tabindex="-1">Contact</button>
   </nav>
@@ -856,6 +860,28 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     </fieldset>
   </section>
 
+  <!-- ================= Presentation (only after login): your own files, private bucket "presentations" ================= -->
+  <section class="pane" id="presentation" role="tabpanel" aria-labelledby="tab-presentation">
+    <div class="pagehead"><p class="kick"><span class="num">P</span> Presentation</p><h2>My presentation.</h2><span class="bar" aria-hidden="true"></span><p>Only you see these files (private, your account only). A PDF opens here; a PowerPoint file is downloaded.</p></div>
+    <fieldset class="panel">
+      <legend>Files</legend>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="file" id="presFile" accept=".pdf,.pptx,.ppt,application/pdf">
+        <button type="button" id="btnPresUp">Upload</button>
+        <span class="muted" id="presSt">-</span>
+      </div>
+      <div id="presList"></div>
+    </fieldset>
+    <fieldset class="panel" id="presViewBox" hidden>
+      <legend id="presViewName">-</legend>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" id="btnPresFull">Full screen</button>
+        <a id="presOpen" target="_blank" rel="noopener"><button type="button" tabindex="-1">Open in a new tab</button></a>
+      </div>
+      <iframe id="presView" title="presentation"></iframe>
+    </fieldset>
+  </section>
+
   <!-- ================= Contact ================= -->
   <section class="pane two-col" id="contact" role="tabpanel" aria-labelledby="tab-contact">
     <div class="pagehead" style="grid-column:1/-1"><p class="kick"><span class="num">06</span> Contact</p><h2>Open to questions, collaborations and internships.</h2><span class="bar" aria-hidden="true"></span><p>Write an email: I answer quickly.</p></div>
@@ -969,7 +995,8 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     t.onkeydown = e => {
       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (!d) return;
-      const n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); n.click();
+      let j = i; do { j = (j + d + tabs.length) % tabs.length; } while (tabs[j].hidden && j !== i);   // skip Presentation when logged out
+      const n = tabs[j]; n.focus(); n.click();
     };
   });
   $('ddPage').onchange = e => show(e.target.value);
@@ -1294,9 +1321,10 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       log(`logged in: ${user.email} (${role})`);
       $('loginPanel').hidden = true;
       $('remotePanel').hidden = false; $('modeLogin').hidden = true;
-      pollSessions(); loadConvAccount();
+      pollSessions(); loadConvAccount(); presShow(true);
     } else {
       await closeRoom(false); loadConvAccount();
+      presShow(false);
       await remoteOff(); $('remotePanel').hidden = true; $('modeLogin').hidden = false;
       await shareOff('logged out');
       await watch(''); liveList = []; ddSig = '';
@@ -1326,6 +1354,82 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     });
     setInterval(pollSessions, POLL_MS);
   }
+
+  /* ---------- Presentation tab (17 Dec 2026): shown only when logged in. Files live in the PRIVATE bucket
+     'presentations', folder = your user id (migration 009: only you can list / read / upload / delete them).
+     Opened through short-lived signed links, never a public address. */
+  const PRES = 'presentations', PRES_MAX = 50 * 1024 * 1024;
+  function presSt(t, c) { $('presSt').textContent = t; $('presSt').style.color = c || 'var(--dim)'; }
+  function presShow(on) {
+    $('tab-presentation').hidden = !on;
+    const opt = $('optPresentation');                  // the page menu: added only while logged in (iPhone ignores hidden options)
+    if (on && !opt) { const o = new Option('presentation', 'presentation'); o.id = 'optPresentation';
+                      $('ddPage').insertBefore(o, $('ddPage').querySelector('option[value="projects"]')); }
+    if (!on && opt) opt.remove();
+    if (on) { presList(); return; }
+    if ($('tab-presentation').getAttribute('aria-selected') === 'true') show('about');
+    $('presList').textContent = ''; $('presViewBox').hidden = true; $('presView').removeAttribute('src'); presSt('-');
+  }
+  const presKind = n => /\.pdf$/i.test(n) ? 'pdf' : 'file';
+  const presSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' kB';
+  async function presList() {
+    if (!sb || !user) return;
+    presSt('loading...');
+    const { data, error } = await sb.storage.from(PRES).list(user.id, { limit: 100, sortBy: { column: 'updated_at', order: 'desc' } });
+    const box = $('presList'); box.textContent = '';
+    if (error) { presSt('could not read your files: ' + error.message + ' (migration 009 run?)', 'var(--bad)'); return; }
+    const files = (data || []).filter(f => f.id && f.name !== '.emptyFolderPlaceholder');
+    presSt(files.length ? `${files.length} file(s)` : 'no file yet - choose one and press Upload');
+    for (const f of files) {
+      const row = document.createElement('div'); row.className = 'row';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = f.name; nm.title = f.name; row.append(nm);
+      const meta = document.createElement('span'); meta.className = 'muted';
+      meta.textContent = presSize((f.metadata && f.metadata.size) || 0) + (f.updated_at ? ' | ' + new Date(f.updated_at).toLocaleString() : '');
+      row.append(meta);
+      const mk = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = fn; row.append(b); };
+      if (presKind(f.name) === 'pdf') mk('Show', () => presOpen(f.name));
+      mk('Download', () => presDownload(f.name));
+      mk('Delete', () => presDelete(f.name));
+      box.append(row);
+    }
+  }
+  async function presUrl(name, download) {
+    const { data, error } = await sb.storage.from(PRES).createSignedUrl(user.id + '/' + name, 3600, download ? { download: name } : undefined);
+    if (error) { presSt('could not open: ' + error.message, 'var(--bad)'); return null; }
+    return data.signedUrl;
+  }
+  async function presOpen(name) {
+    const u = await presUrl(name, false); if (!u) return;
+    $('presViewName').textContent = name; $('presView').src = u; $('presOpen').href = u; $('presViewBox').hidden = false;
+    $('presViewBox').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+  async function presDownload(name) {
+    const u = await presUrl(name, true); if (!u) return;
+    const a = document.createElement('a'); a.href = u; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
+  }
+  async function presDelete(name) {
+    if (!confirm(`Delete "${name}"? It cannot be undone.`)) return;
+    const { error } = await sb.storage.from(PRES).remove([user.id + '/' + name]);
+    if (error) { presSt('not deleted: ' + error.message, 'var(--bad)'); return; }
+    if ($('presViewName').textContent === name) { $('presViewBox').hidden = true; $('presView').removeAttribute('src'); }
+    log('presentation deleted: ' + name); presList();
+  }
+  $('btnPresUp').onclick = async () => {
+    const f = $('presFile').files[0];
+    if (!sb || !user) { presSt('log in first', 'var(--bad)'); return; }
+    if (!f) { presSt('choose a file first', 'var(--warn)'); return; }
+    if (!/\.(pdf|pptx|ppt)$/i.test(f.name)) { presSt('only PDF or PowerPoint files', 'var(--bad)'); return; }
+    if (f.size > PRES_MAX) { presSt(`too big: ${presSize(f.size)} (max 50 MB) - export a smaller PDF`, 'var(--bad)'); return; }
+    const name = f.name.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 100);
+    presSt(`uploading ${presSize(f.size)}...`, 'var(--warn)'); $('btnPresUp').disabled = true;
+    const type = presKind(name) === 'pdf' ? 'application/pdf' : (f.type || 'application/octet-stream');
+    const { error } = await sb.storage.from(PRES).upload(user.id + '/' + name, f, { upsert: true, contentType: type });
+    $('btnPresUp').disabled = false;
+    if (error) { presSt('upload failed: ' + error.message, 'var(--bad)'); return; }
+    log('presentation uploaded: ' + name); $('presFile').value = ''; await presList();
+    if (presKind(name) === 'pdf') presOpen(name);
+  };
+  $('btnPresFull').onclick = () => { const v = $('presView'); (v.requestFullscreen || v.webkitRequestFullscreen || (() => {})).call(v); };
 
   /* ---------- remote control: private channel ctl:<your user id> -> GesTalk Remote on your PC ----------
      Messages (event 'cmd'): {v:1, id, t, src:'web', a:'key'|'move'|'click'|'scroll', ...}; the database rule

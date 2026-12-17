@@ -2186,7 +2186,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     const { data } = await sb.auth.getSession(); sb.realtime.setAuth(data.session && data.session.access_token);
     room = { id, kind, name: name || '', ok: false, guest: false };
     room.ch = sb.channel('room:' + id, { config: { private: true, broadcast: { self: false } } })
-      .on('broadcast', { event: 'conv' }, m => onRoomMsg(m.payload))
+      .on('broadcast', { event: 'conv' }, m => onRoomMsg(m.payload && m.payload.v ? m.payload : m))
       .subscribe((st, err) => {
         if (!room || room.id !== id) return;
         room.ok = st === 'SUBSCRIBED';

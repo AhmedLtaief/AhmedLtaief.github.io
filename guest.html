@@ -123,7 +123,7 @@
     sb.realtime.setAuth(data.session.access_token);
     sb.auth.onAuthStateChange((ev, s) => { if (ev === 'TOKEN_REFRESHED' && s) sb.realtime.setAuth(s.access_token); });
     ch = sb.channel('room:' + rid, { config: { private: true, broadcast: { self: false } } })
-      .on('broadcast', { event: 'conv' }, m => onMsg(m.payload))
+      .on('broadcast', { event: 'conv' }, m => onMsg(m.payload && m.payload.v ? m.payload : m))   // the phone app (Dart) may send the fields unwrapped
       .subscribe((s, err) => {
         if (ended) return;
         ok = s === 'SUBSCRIBED';

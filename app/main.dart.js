@@ -103070,8 +103070,9 @@ for(b=m,a=b.length,a0=t.Yw,a1=0;a1<b.length;b.length===a||(0,A.E)(b),++a1){k=b[a
 j=A.b([],a0)
 for(a2=J.b5(k);a2.v();){i=a2.gN()
 a3=isFinite(i)?i:null
-J.e_(j,a3)}J.e_(l,j)}s=7
-return A.m(a5.pm("rows",A.X(["v",1,"state","streaming","subject",a7,"rig","3emg","nemg",3,"fs",100,"seq",f,"drops",e,"gaps",d,"wall_ms",c,"rows",l],t.N,t.z),B.hn),$async$C7)
+J.e_(j,a3)}J.e_(l,j)}j=t.N
+s=7
+return A.m(a5.pm("rows",A.X(["payload",A.X(["v",1,"state","streaming","subject",a7,"rig","3emg","nemg",3,"fs",100,"seq",f,"drops",e,"gaps",d,"wall_ms",c,"rows",l],j,t.K)],j,t.z),B.hn),$async$C7)
 case 7:h=b0
 n.fy=h===B.i6?"":"send: "+h.b
 p=2
@@ -103284,7 +103285,7 @@ s.z=new A.aDl(r)}else{q=this.b
 if(s.Q===q)s.z=null}p.M(new A.aDm(p,a,q,b))},
 $S:215}
 A.aDl.prototype={
-$1(a){return this.a.pm("say",a,B.hn)},
+$1(a){return this.a.pm("say",A.X(["payload",a],t.N,t.z),B.hn)},
 $S:66}
 A.aDm.prototype={
 $0(){var s=this,r=s.a,q=s.b
@@ -105115,14 +105116,16 @@ break
 case 6:case 1:return A.p(q,r)
 case 2:return A.o(o.at(-1),r)}})
 return A.q($async$rE,r)},
-ri(a){var s,r,q=this.w
-if(q==null||!q.e)return
-s=q.d
-r=A.n(t.N,t.z)
-r.m(0,"v",1)
-r.m(0,"wall_ms",Date.now())
-r.L(0,a)
-s.pm("conv",r,B.hn)},
+ri(a){var s,r,q,p,o=this.w
+if(o==null||!o.e)return
+s=o.d
+r=t.N
+q=t.z
+p=A.n(r,q)
+p.m(0,"v",1)
+p.m(0,"wall_ms",Date.now())
+p.L(0,a)
+s.pm("conv",A.X(["payload",p],r,q),B.hn)},
 uv(a,b,c){return this.aEJ(a,b,c)},
 aEI(){return this.uv(null,"temp","")},
 aEJ(a,b,c){var s=0,r=A.r(t.N),q,p=2,o=[],n=this,m,l,k,j,i,h,g,f,e
@@ -105204,8 +105207,9 @@ if(j==null){s=1
 break}n.w=null
 s=j.e?3:4
 break
-case 3:s=5
-return A.m(j.d.pm("conv",A.X(["v",1,"kind","end","wall_ms",Date.now()],t.N,t.z),B.hn),$async$mO)
+case 3:m=t.N
+s=5
+return A.m(j.d.pm("conv",A.X(["payload",A.X(["v",1,"kind","end","wall_ms",Date.now()],m,t.K)],m,t.z),B.hn),$async$mO)
 case 5:case 4:p=7
 m=$.bH().b
 m===$&&A.a()

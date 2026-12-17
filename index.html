@@ -302,7 +302,10 @@ body.mofocus[data-page="motion"] #moBar{display:flex}
 body.mocount[data-page="motion"] #moCount{display:grid}
 #moCount b{display:block;font-family:'Space Grotesk',var(--font);font-weight:700;font-size:clamp(64px,12vw,140px);line-height:1;margin-bottom:14px;color:var(--imu)}
 #moCount span{font:500 18px var(--mono);color:var(--ink);background:rgba(10,14,20,.6);padding:6px 12px;border-radius:10px}
-#motion .panel{max-width:440px} #motion .kv b{font:600 15px var(--mono);color:var(--ink)} #motion select{min-width:0} #conversation .num{background:var(--emg1)} #mode .num{background:var(--emg2)} #projects .num{background:var(--imu)} #contact .num{background:#CC79A7} #presentation .num{background:#E69F00}
+#motion .panel{max-width:440px} #motion .kv b{font:600 15px var(--mono);color:var(--ink)} #motion select{min-width:0} #conversation .num{background:var(--emg1)} #mode .num{background:var(--emg2)} #projects .num{background:var(--imu)} #contact .num{background:#CC79A7} #presentation .num{background:#E69F00} #videos .num{background:#2BC49A}
+#videos{grid-template-columns:minmax(0,1fr)} #vidList{display:grid;gap:6px;margin-top:8px}
+#vidList .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} #vidList .row .nm{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vidPlayer{width:100%;max-height:78vh;border-radius:12px;background:#000;display:block}
 #presentation{grid-template-columns:minmax(0,1fr)} #presList{display:grid;gap:6px;margin-top:8px}
 #presList .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} #presList .row .nm{flex:1 1 220px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #deckView{width:100%;aspect-ratio:16/9;max-height:80vh;border:1px solid var(--border);border-radius:12px;background:#000;display:block}
@@ -360,6 +363,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     <button class="tab" role="tab" id="tab-conversation" aria-controls="conversation" aria-selected="false" tabindex="-1">Conversation</button>
     <button class="tab" role="tab" id="tab-mode" aria-controls="mode" aria-selected="false" tabindex="-1">Mode</button>
     <button class="tab" role="tab" id="tab-presentation" aria-controls="presentation" aria-selected="false" tabindex="-1" hidden>Presentation</button>
+    <button class="tab" role="tab" id="tab-videos" aria-controls="videos" aria-selected="false" tabindex="-1" hidden>Videos</button>
     <button class="tab" role="tab" id="tab-projects" aria-controls="projects" aria-selected="false" tabindex="-1">Projects</button>
     <button class="tab" role="tab" id="tab-contact" aria-controls="contact" aria-selected="false" tabindex="-1">Contact</button>
   </nav>
@@ -892,6 +896,24 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     </fieldset>
   </section>
 
+  <!-- ================= Videos (only after login): your own videos, private bucket "videos" (migration 010) ================= -->
+  <section class="pane" id="videos" role="tabpanel" aria-labelledby="tab-videos">
+    <div class="pagehead"><p class="kick"><span class="num">V</span> Videos</p><h2>My videos.</h2><span class="bar" aria-hidden="true"></span><p>Only you see these videos (private, your account only). MP4, WebM or MOV, up to 50 MB each.</p></div>
+    <fieldset class="panel" id="vidBox" hidden>
+      <legend id="vidName">-</legend>
+      <video id="vidPlayer" controls playsinline preload="metadata"></video>
+    </fieldset>
+    <fieldset class="panel">
+      <legend>My videos</legend>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="file" id="vidFile" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv">
+        <button type="button" id="btnVidUp">Upload</button>
+        <span class="muted" id="vidSt">-</span>
+      </div>
+      <div id="vidList"></div>
+    </fieldset>
+  </section>
+
   <!-- ================= Contact ================= -->
   <section class="pane two-col" id="contact" role="tabpanel" aria-labelledby="tab-contact">
     <div class="pagehead" style="grid-column:1/-1"><p class="kick"><span class="num">06</span> Contact</p><h2>Open to questions, collaborations and internships.</h2><span class="bar" aria-hidden="true"></span><p>Write an email: I answer quickly.</p></div>
@@ -1331,10 +1353,10 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       log(`logged in: ${user.email} (${role})`);
       $('loginPanel').hidden = true;
       $('remotePanel').hidden = false; $('modeLogin').hidden = true;
-      pollSessions(); loadConvAccount(); presShow(true);
+      pollSessions(); loadConvAccount(); presShow(true); vidShow(true);
     } else {
       await closeRoom(false); loadConvAccount();
-      presShow(false);
+      presShow(false); vidShow(false);
       await remoteOff(); $('remotePanel').hidden = true; $('modeLogin').hidden = false;
       await shareOff('logged out');
       await watch(''); liveList = []; ddSig = '';
@@ -1440,6 +1462,82 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     log('presentation uploaded: ' + name); $('presFile').value = ''; await presList();
     if (presKind(name) === 'pdf') presOpen(name);
   };
+  /* ---------- Videos tab (17 Dec 2026): same idea as Presentation - only when logged in, PRIVATE bucket 'videos',
+     folder = your user id (migration 010). Played through 1-hour signed links. */
+  const VID = 'videos', VID_MAX = 50 * 1024 * 1024;
+  function vidSt(t, c) { $('vidSt').textContent = t; $('vidSt').style.color = c || 'var(--dim)'; }
+  function vidShow(on) {
+    $('tab-videos').hidden = !on;
+    const opt = $('optVideos');
+    if (on && !opt) { const o = new Option('videos', 'videos'); o.id = 'optVideos';
+                      $('ddPage').insertBefore(o, $('ddPage').querySelector('option[value="projects"]')); }
+    if (!on && opt) opt.remove();
+    if (on) { vidList(); return; }
+    if ($('tab-videos').getAttribute('aria-selected') === 'true') show('about');
+    const v = $('vidPlayer'); v.pause(); v.removeAttribute('src'); v.load();
+    $('vidList').textContent = ''; $('vidBox').hidden = true; vidSt('-');
+  }
+  async function vidList() {
+    if (!sb || !user) return;
+    vidSt('loading...');
+    const { data, error } = await sb.storage.from(VID).list(user.id, { limit: 200, sortBy: { column: 'updated_at', order: 'desc' } });
+    const box = $('vidList'); box.textContent = '';
+    if (error) { vidSt('could not read your videos: ' + error.message + ' (migration 010 run?)', 'var(--bad)'); return; }
+    const files = (data || []).filter(f => f.id && f.name !== '.emptyFolderPlaceholder');
+    const total = files.reduce((a, f) => a + ((f.metadata && f.metadata.size) || 0), 0);
+    vidSt(files.length ? `${files.length} video(s), ${presSize(total)}` : 'no video yet - choose one and press Upload');
+    for (const f of files) {
+      const row = document.createElement('div'); row.className = 'row';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = f.name; nm.title = f.name; row.append(nm);
+      const meta = document.createElement('span'); meta.className = 'muted';
+      meta.textContent = presSize((f.metadata && f.metadata.size) || 0) + (f.updated_at ? ' | ' + new Date(f.updated_at).toLocaleString() : '');
+      row.append(meta);
+      const mk = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = fn; row.append(b); };
+      mk('Play', () => vidPlay(f.name));
+      mk('Download', () => vidDownload(f.name));
+      mk('Delete', () => vidDelete(f.name));
+      box.append(row);
+    }
+  }
+  async function vidUrl(name, download) {
+    const { data, error } = await sb.storage.from(VID).createSignedUrl(user.id + '/' + name, 3600, download ? { download: name } : undefined);
+    if (error) { vidSt('could not open: ' + error.message, 'var(--bad)'); return null; }
+    return data.signedUrl;
+  }
+  async function vidPlay(name) {
+    const u = await vidUrl(name, false); if (!u) return;
+    $('vidName').textContent = name; $('vidBox').hidden = false;
+    const v = $('vidPlayer'); v.src = u; v.play().catch(() => {});
+    $('vidBox').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+  async function vidDownload(name) {
+    const u = await vidUrl(name, true); if (!u) return;
+    const a = document.createElement('a'); a.href = u; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
+  }
+  async function vidDelete(name) {
+    if (!confirm(`Delete "${name}"? It cannot be undone.`)) return;
+    const { error } = await sb.storage.from(VID).remove([user.id + '/' + name]);
+    if (error) { vidSt('not deleted: ' + error.message, 'var(--bad)'); return; }
+    if ($('vidName').textContent === name) { const v = $('vidPlayer'); v.pause(); v.removeAttribute('src'); v.load(); $('vidBox').hidden = true; }
+    log('video deleted: ' + name); vidList();
+  }
+  $('btnVidUp').onclick = async () => {
+    const f = $('vidFile').files[0];
+    if (!sb || !user) { vidSt('log in first', 'var(--bad)'); return; }
+    if (!f) { vidSt('choose a video first', 'var(--warn)'); return; }
+    if (!/\.(mp4|webm|mov|mkv)$/i.test(f.name)) { vidSt('only MP4, WebM, MOV or MKV videos', 'var(--bad)'); return; }
+    if (f.size > VID_MAX) { vidSt(`too big: ${presSize(f.size)} (max 50 MB on the free plan) - make it shorter or smaller first`, 'var(--bad)'); return; }
+    const name = f.name.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const type = /\.mov$/i.test(name) ? 'video/quicktime' : /\.webm$/i.test(name) ? 'video/webm' : /\.mkv$/i.test(name) ? 'video/x-matroska' : 'video/mp4';
+    vidSt(`uploading ${presSize(f.size)}... (keep this page open)`, 'var(--warn)'); $('btnVidUp').disabled = true;
+    const { error } = await sb.storage.from(VID).upload(user.id + '/' + name, f, { upsert: true, contentType: type });
+    $('btnVidUp').disabled = false;
+    if (error) { vidSt('upload failed: ' + error.message, 'var(--bad)'); return; }
+    log('video uploaded: ' + name); $('vidFile').value = ''; await vidList(); vidPlay(name);
+  };
+  // leaving the tab stops the sound
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { if (t.id !== 'tab-videos') $('vidPlayer').pause(); })); $('ddPage').addEventListener('change', e => { if (e.target.value !== 'videos') $('vidPlayer').pause(); });
+
   // the defense deck (presentation/gestalk_defense.html, 8.5 MB): loaded only once the tab is opened while logged in
   let deckLoaded = false;
   function deckLoad() {

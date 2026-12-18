@@ -1860,9 +1860,9 @@ const SLV = (() => {
     return new THREE.Mesh(g, mat); }
   const side = (t, to) => Math.sign(((to - t + 540) % 360) - 180) || 1;            // +1: go up in angle to reach 'to'
   const iB = imu.userData.base, iW = wristBone.localToWorld(iB.p.clone()), iM = model.worldToLocal(iW.clone()), xI = xOf(iM), tI = tOf(iM);
-  const flexM = clipTop(new THREE.MeshStandardMaterial({ color: 0xd18b1f, roughness: .45, metalness: .05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-  const trM = {}, traceMat = c => trM[c] || (trM[c] = clipTop(new THREE.MeshStandardMaterial({ color: c, roughness: .3, metalness: .55, side: THREE.DoubleSide })));
-  const landM = clipTop(new THREE.MeshStandardMaterial({ color: 0xd9a35a, roughness: .25, metalness: 1, side: THREE.DoubleSide }));
+  const flexM = clipTop(new THREE.MeshStandardMaterial({ color: 0xd18b1f, roughness: .45, metalness: .05, side: THREE.DoubleSide, transparent: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  const trM = {}, traceMat = c => trM[c] || (trM[c] = clipTop(new THREE.MeshStandardMaterial({ color: c, roughness: .3, metalness: .55, side: THREE.DoubleSide, transparent: true })));
+  const landM = clipTop(new THREE.MeshStandardMaterial({ color: 0xd9a35a, roughness: .25, metalness: 1, side: THREE.DoubleSide, transparent: true }));
   const padM = new THREE.MeshStandardMaterial({ color: 0xd6dadd, metalness: 1, roughness: .28 }), ringM = {}, hitM = new THREE.MeshBasicMaterial();
   const discG = new THREE.CylinderGeometry(.5*CM, .5*CM, .1*CM, 28), ringG = new THREE.TorusGeometry(.62*CM, .12*CM, 10, 32), hitG = new THREE.CylinderGeometry(1.0*CM, 1.0*CM, .4*CM, 16), landG = new THREE.RingGeometry(.15*CM, .36*CM, 28);
   const padG = new THREE.Group(), trG = new THREE.Group(); grp.add(padG, trG);
@@ -1911,9 +1911,9 @@ const SLV = (() => {
           off = (Math.sign((E[k][0] - tr[0][0])*nx) || (i ? 1 : -1))*PITCH/2; poly = chamfer(clean(octi(unwrap([E[k].slice(), ...offs(tr, off)])))); off = 0; }
         else { poly = tr; off = (i - (n - 1)/2)*PITCH; }
         poly = meander(poly);
-        const sub = ribbon(poly, off, PITCH + .07, WO - .012 - (ti % 3)*.002, flexM); sub.renderOrder = 3; trG.add(sub);
-        trG.add(ribbon(poly, off, TW, WO + .004, traceMat(b.cols[i]))); ti++; }); }
-    for (const k in E) { const f = frame(...E[k], WO + .006), l = new THREE.Mesh(landG, landM); l.matrixAutoUpdate = false; l.matrix.makeBasis(f.t, f.b, f.n).setPosition(f.p); trG.add(l); }
+        const sub = ribbon(poly, off, PITCH + .07, WO - .012 - (ti % 3)*.002, flexM); sub.renderOrder = 13; trG.add(sub);   // drawn after the knit (12): the traces show at any fabric opacity
+        { const tm = ribbon(poly, off, TW, WO + .004, traceMat(b.cols[i])); tm.renderOrder = 14; trG.add(tm); } ti++; }); }
+    for (const k in E) { const f = frame(...E[k], WO + .006), l = new THREE.Mesh(landG, landM); l.matrixAutoUpdate = false; l.matrix.makeBasis(f.t, f.b, f.n).setPosition(f.p); l.renderOrder = 14; trG.add(l); }
     imuG.position.copy(iB.p).addScaledVector(iB.n, WO*CM);
     const f = frame(POD.x, POD.t, Ly.out); podAt.copy(f.p).addScaledVector(f.n, Ly.ex*1.6*CM); podN.copy(f.n);
     pod.matrix.makeBasis(f.t, f.n, f.b).setPosition(podAt);

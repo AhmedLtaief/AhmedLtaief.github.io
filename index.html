@@ -1014,6 +1014,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
           <input class="field" id="fDesign" value="wael.abdelhedi@enis.tn" readonly>
         </div>
         <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
+          <button type="button" id="btnCopyDesign">Copy email</button>
           <a href="mailto:wael.abdelhedi@enis.tn"><button type="button" tabindex="-1">Send mail</button></a>
         </div>
       </fieldset>
@@ -1133,6 +1134,10 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () =>
     $(b.dataset.goto).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
 
+  $('btnCopyDesign').onclick = async () => {
+    try { await navigator.clipboard.writeText($('fDesign').value); log('email copied'); }
+    catch (e) { $('fDesign').select(); log('copy blocked - select and copy manually'); }
+  };
   $('btnCopy').onclick = async () => {
     try { await navigator.clipboard.writeText($('fEmail').value); log('email copied'); }
     catch (e) { $('fEmail').select(); log('copy blocked - select and copy manually'); }

@@ -101,6 +101,7 @@ fieldset.panel>legend{float:left;width:calc(100% + 36px);margin:0 -18px 14px;pad
 fieldset.panel>legend+*{clear:both}
 .panel[hidden]{display:none}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center}
+#contact .kv{grid-template-columns:1fr;gap:4px} #contact .kv .field{width:100%;min-width:0;box-sizing:border-box} #contact .kv label{margin-top:6px}
 .checks label{display:flex;align-items:center;gap:10px;padding:3px 0}
 .checks input{margin:0}
 
@@ -1002,13 +1003,20 @@ body.turn #top::after{animation:line .8s var(--ease) both}
         <legend>Contact</legend>
         <div class="kv">
           <label class="muted" for="fEmail">email:</label>
-          <input class="field" id="fEmail" value="your@email.com" readonly>
+          <input class="field" id="fEmail" value="mohamedahmedltaief1@gmail.com" readonly>
           <label class="muted" for="fWeb">site:</label>
           <input class="field" id="fWeb" value="ahmedltaief.github.io" readonly>
         </div>
         <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
           <button type="button" id="btnCopy">Copy email</button>
-          <a href="mailto:your@email.com"><button type="button" tabindex="-1">Send mail</button></a>
+          <a href="mailto:mohamedahmedltaief1@gmail.com"><button type="button" tabindex="-1">Send mail</button></a>
+        </div>
+        <div class="kv" style="margin-top:14px">
+          <label class="muted" for="fDesign">front end design:</label>
+          <input class="field" id="fDesign" value="wael.abdelhedi@enis.tn" readonly>
+        </div>
+        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap">
+          <a href="mailto:wael.abdelhedi@enis.tn"><button type="button" tabindex="-1">Send mail</button></a>
         </div>
       </fieldset>
     </div>

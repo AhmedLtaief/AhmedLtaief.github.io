@@ -382,6 +382,16 @@ button:active:not(:disabled){transform:scale(.97)}
 body.turn #top::after{animation:line .8s var(--ease) both}
 @keyframes line{0%{transform:scaleX(0);opacity:1}70%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}.pagehead.rv h2{clip-path:none}#wipe{display:none}}
+/* Mobile app tab: the real phone app in a phone frame (same as key A in the defense deck) */
+.appwrap{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.phoneframe{width:400px;height:min(820px,86vh);max-width:100%;border-radius:60px;background:#0E1621;padding:14px;flex:none;
+  box-shadow:0 40px 90px rgba(14,22,33,.28),inset 0 0 0 2px #2A3542;position:relative}
+.phoneframe iframe{width:100%;height:100%;border:0;border-radius:46px;background:#0E1621;display:block}
+.phoneframe .pwait{position:absolute;inset:14px;border-radius:46px;display:grid;place-items:center;color:#9aa7b4;font:14px var(--mono);text-align:center;pointer-events:none}
+.phoneframe.ready .pwait{display:none}
+.appside{flex:1;min-width:240px;max-width:520px;text-align:left}
+.appside ol{padding-left:20px;line-height:1.7}
+@media (max-width:700px){.phoneframe{width:100%;height:78vh;border-radius:36px;padding:8px}.phoneframe iframe{border-radius:28px}.phoneframe .pwait{inset:8px}}
 </style>
 </head>
 <body>
@@ -393,6 +403,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     <button class="tab" role="tab" id="tab-motion" aria-controls="motion" aria-selected="false" tabindex="-1">3D Live</button>
     <button class="tab" role="tab" id="tab-conversation" aria-controls="conversation" aria-selected="false" tabindex="-1">Conversation</button>
     <button class="tab" role="tab" id="tab-mode" aria-controls="mode" aria-selected="false" tabindex="-1">Mode</button>
+    <button class="tab" role="tab" id="tab-mobile" aria-controls="mobile" aria-selected="false" tabindex="-1">Mobile app</button>
     <button class="tab" role="tab" id="tab-presentation" aria-controls="presentation" aria-selected="false" tabindex="-1" hidden>Presentation</button>
     <button class="tab" role="tab" id="tab-videos" aria-controls="videos" aria-selected="false" tabindex="-1" hidden>Videos</button>
     <button class="tab" role="tab" id="tab-projects" aria-controls="projects" aria-selected="false" tabindex="-1">Projects</button>
@@ -417,6 +428,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       <option value="motion">motion</option>
       <option value="conversation">conversation</option>
       <option value="mode">mode</option>
+      <option value="mobile">mobile app</option>
       <option value="projects">projects</option>
       <option value="contact">contact</option>
     </select>
@@ -850,6 +862,27 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   </section>
 
   <!-- ================= Projects ================= -->
+  <!-- ================= Mobile app: the phone app itself, in a phone frame ================= -->
+  <section class="pane one-col" id="mobile" role="tabpanel" aria-labelledby="tab-mobile">
+    <div class="pagehead"><p class="kick"><span class="num">M</span> Mobile app</p><h2>The phone app, right here.</h2><span class="bar" aria-hidden="true"></span><p>The real GesTalk app, running inside this page. Click and scroll in the phone to use it.</p></div>
+    <div class="appwrap">
+      <div class="phoneframe" id="appFrame"><iframe id="appView" title="GesTalk phone app" allow="microphone; clipboard-write; serial"></iframe><div class="pwait">loading the app...</div></div>
+      <div class="appside card">
+        <h3>How to use it</h3>
+        <ol>
+          <li>Log in inside the phone (same account as this site).</li>
+          <li>Use the tabs at the bottom: Live, Talk, History, Account.</li>
+          <li>The mouse wheel scrolls inside the phone.</li>
+        </ol>
+        <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" id="appReload">Reload the app</button>
+          <a href="app/" target="_blank" rel="noopener"><button type="button">Open full screen</button></a>
+        </div>
+        <p class="muted" style="font-size:13px;margin-top:12px">On a phone: open <a href="app/">the app</a> in Safari or Chrome, then Add to Home Screen.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="pane one-col" id="projects" role="tabpanel" aria-labelledby="tab-projects">
     <div class="pagehead"><p class="kick"><span class="num">05</span> Projects</p><h2>Projects.</h2><span class="bar" aria-hidden="true"></span><p>GesTalk first; more to come.</p></div>
     <fieldset class="panel">
@@ -1058,6 +1091,14 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   log('rig: EMG(2) + IMU(1) @ 1000 Hz, shown at 100 Hz - real data only, private');
 
   /* ---------- tabs ---------- */
+  // Mobile app tab: the iframe loads only the first time the tab is opened
+  function appLoad() {
+    const f = $('appView');
+    if (f.getAttribute('src')) return;
+    f.addEventListener('load', () => $('appFrame').classList.add('ready'), { once: true });
+    f.src = 'app/';
+  }
+  $('appReload').onclick = () => { $('appFrame').classList.remove('ready'); $('appView').removeAttribute('src'); appLoad(); };
   const tabs = [...document.querySelectorAll('.tab')];
   function show(id) {
     tabs.forEach(t => {
@@ -1066,6 +1107,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       $(t.getAttribute('aria-controls')).classList.toggle('active', on);
     });
     $('ddPage').value = id;
+    if (id === 'mobile') appLoad();
     if (location.hash.slice(1) !== id) try { history.replaceState(null, '', '#' + id); } catch (e) {}   // a sandboxed preview (about:srcdoc) refuses it
     log('tab -> ' + id);
   }
@@ -1080,7 +1122,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
   });
   $('ddPage').onchange = e => show(e.target.value);
   const startTab = location.hash.slice(1);
-  if (['about','conversation','mode','projects','contact'].includes(startTab)) show(startTab);
+  if (['about','conversation','mode','mobile','projects','contact'].includes(startTab)) show(startTab);
 
   document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () =>
     $(b.dataset.goto).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));

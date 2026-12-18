@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GesTalk · presenter view</title>
+<style>
+:root{--bg:#0b121b;--card:#121c28;--line:#24324a;--ink:#f3f6fa;--mut:#8a9bb0;--acc:#38bdf8;--red:#ff4d3d;--mono:ui-monospace,Consolas,monospace;--fs:34px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Inter,Segoe UI,Arial,sans-serif}
+body{display:grid;grid-template-rows:auto 1fr auto;gap:14px;padding:18px 22px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#slide{font:700 34px var(--mono)}
+#step{font:600 18px var(--mono);color:var(--mut)}
+#time{font:700 20px var(--mono);color:#0b121b;background:#fbbf24;border-radius:8px;padding:6px 12px}
+#time:empty{display:none}
+#edited{font:600 13px var(--mono);color:#fbbf24;border:1px solid #fbbf24;border-radius:999px;padding:3px 10px;display:none}
+#status{margin-left:auto;font:500 14px var(--mono);padding:4px 10px;border-radius:999px;background:#3a1d1d;color:#ffb4a8}
+#status.ok{background:#12301f;color:#86efac}
+#bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:12px}
+#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+main{display:grid;grid-template-columns:1fr minmax(260px,28%);gap:16px;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 28px;overflow:auto;min-height:0}
+.lab{font:700 13px var(--mono);color:var(--mut);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:14px}
+#note{font-size:var(--fs);line-height:1.55}
+#note p{margin:0 0 .7em}
+#next{font-size:19px;line-height:1.55;color:#b9c6d4}
+#next p{margin:0 0 .6em}
+mark{background:rgba(255,77,61,.16);color:var(--red);font-weight:800;border-radius:6px;padding:0 .15em}
+#next mark{font-weight:700;background:none;color:#ff8a7e;padding:0}
+.click{display:inline-block;font:800 .62em var(--mono);letter-spacing:1px;color:#04121f;background:var(--acc);border-radius:6px;padding:.18em .5em;margin-right:.35em;vertical-align:.18em}
+#next .click{font-size:.7em}
+.dir{display:block;font-size:.62em;font-style:italic;color:var(--mut);border-left:3px solid var(--line);padding-left:.7em;margin:.4em 0}
+#wait{font-size:22px;line-height:1.6;color:var(--mut)}
+#editor{display:none;flex-direction:column;gap:10px;height:100%}
+#editor textarea{flex:1;min-height:200px;width:100%;resize:none;background:#0b121b;color:var(--ink);border:1px solid var(--acc);border-radius:10px;padding:14px;font:20px/1.55 Inter,Segoe UI,Arial,sans-serif}
+#editor .help{font-size:14px;color:var(--mut);line-height:1.5}
+#editor .help b{color:var(--red)}
+.editing #note{display:none}.editing #editor{display:flex}
+footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:600 16px Inter,Arial,sans-serif;background:#1f2c3f;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 18px;cursor:pointer}
+button:hover{background:#2b3c54}
+button.big{background:var(--acc);color:#04121f;border:0;padding:12px 32px}
+button.save{background:#22c55e;color:#04121f;border:0}
+.sep{width:1px;height:30px;background:var(--line);margin:0 4px}
+#help{margin-left:auto;font:13px var(--mono);color:var(--mut)}
+</style>
+</head>
+<body>
+<div>
+  <header>
+    <span id="slide">-- / --</span><span id="step"></span><span id="time"></span><span id="edited">edited</span>
+    <span id="status">waiting for the deck</span>
+  </header>
+  <div id="bar"><i></i></div>
+</div>
+<main>
+  <section class="card" id="cur"><div class="lab">Say now</div>
+    <div id="note"><span id="wait">Open the presentation, then press P in it. This window shows the notes; the presentation window shows only the slides.</span></div>
+    <div id="editor">
+      <textarea id="ta" spellcheck="false"></textarea>
+      <div class="help">Put <b>**two stars**</b> around a word to make it red. Write <b>Click:</b> where you click. Put stage directions in (brackets). The change is kept in this browser.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="save" id="bSave">Save</button><button id="bCancel">Cancel</button><button id="bOrig">Back to the original note</button></div>
+    </div>
+  </section>
+  <section class="card"><div class="lab">Next slide</div><div id="next"></div></section>
+</main>
+<footer>
+  <button id="bPrev">◀ Prev</button><button class="big" id="bNext">Next ▶</button>
+  <span class="sep"></span><button id="bSmall">A−</button><button id="bBig">A+</button>
+  <span class="sep"></span><button id="bEdit">✎ Edit this note</button><button id="bExport">Save my notes to a file</button><button id="bImport">Load notes from a file</button>
+  <input type="file" id="fImp" accept=".json,application/json" hidden>
+  <span id="help">→ / Space / PageDown: next · ← / PageUp: prev · Home: first · E: edit</span>
+</footer>
+<script>
+const $=id=>document.getElementById(id);
+// key words shown in red, per slide number. Used until a note is edited; an edited note keeps its own **stars**.
+const KW={"1":["Mohamed Ahmed Ltaief","GesTalk","two muscles","movement of the hand","nineteen commands","keeps adjusting","computer and a phone","deaf people"],"2":["six verbs","Exploring","Sensing","Measuring","Enduring","Adapting","Speaking","results"],"4":["two parts","TU Chemnitz","Professor Olfa Kanoun","44 signs","German Sign Language","two EMG sensors","two channels are not enough","two EMG channels and one IMU"],"5":["gesture systems","calibrated once","EMG side","electrodes move","sweat","muscles get tired","IMU side","posture changes","accuracy drops","calibrate again","works on the IMU movements","fatigue"],"6":["Myo armband","stopped in 2018","Meta Neural Band","799 dollars","Delsys Trigno","two thousand dollars","closed","fatigue","open","145 euros","adapts","fatigue monitor"],"8":["three steps","senses","two EMG sensors and one IMU","2 kilohertz","decodes","six wrist movements","three hand states","nineteen commands","acts"],"9":["palmaris longus","PL","flexor carpi radialis","FCR","pinch","fist","22.8 times","4.2 times","relaxed, pinch and fist","MyoWare 2.0","2 kilohertz","500 hertz","median frequency"],"10":["LSM9DS1","gyroscope","rotation speed","six movements","one axis","All the commands come from the gyroscope","cancels a word","accelerometer","tilt","gravity","magnetometer","compass","air mouse drift"],"11":["six wrist movements","relaxed hand","six commands","pinch","fist","squeeze","nineteen","user chooses"],"13":["Teensy 4.1","500 microseconds","233 times a second","same clock","ESP32","only sends","shared with the Wi-Fi","binary frames","CRC","USB","Wi-Fi","power bank"],"14":["measuring instrument","ninety minutes","10.8 million rows","2000 hertz","no gap","there twice","USB link","2 kilobyte blocks","check the data that actually arrive","10 minutes with nothing lost","0.6 percent","9 seconds"],"16":["muscle fatigue","RMS goes up","median frequency goes down","Rohmert curve","15 percent","20 minutes","62.5 percent","32 minutes","95 gestures","190"],"17":["Chemnitz","500 times","67 minutes","about 100 holds","95 from the theory","2.4","18","5 to 9 percent","350 holds","5 kilograms","loose wire","much harder than real use","gyroscope","fatigue monitor"],"19":["finds the movement","threshold","eleven numbers","LDA","closest one","little data","very fast","0.80","rejects","A wrong command is worse than no command","hand state","step three"],"20":["main part of the project","follows its user","works on the IMU movements, not on the EMG","static decoder falls behind","0.90","class mean","0.10","last ten commands","recursive estimation with a forgetting factor","9 r","13 tests","25 minutes","1.30 bits per second","1.26","46 against 64","one participant","not yet significant","p is 0.08"],"22":["three uses","conversation","control of a computer","fatigue monitor"],"23":["One account in three places","Python","Flutter","JavaScript","C++","Supabase","privacy rules","27 access tests"],"24":["desktop app","Windows","Keyboard","Air mouse","pinch clicks","Slides","after arming","Remote","drifts","magnetometer"],"25":["desktop app, live","record","calibrate a new user","run the commands"],"26":["website, live","signals","3D hand","conversation and control pages","same account"],"27":["phone app, live","Press C","UxPlay","C again stops","press A"],"28":["Conversation mode","Whisper","never leaves the device","captions live","French and Arabic","grouped by place","water","medicine","read aloud","7 milliseconds","split","QR code","No deaf user has tested it yet"],"29":["Four control gestures","how long they last","calibration","two minutes","54 movements","arming","scratch your head","cancel","3.2 seconds","shake the hand","never fired by mistake"],"30":["30-target tests","89, 86, 90 and 97 percent","104 right and 11 wrong","90.4 percent","5 time-outs","Only the last test","hand state","EMG side","two minutes","13 commands","1.50 bits per second","P01","yes","about 90 percent over 25 minutes","100 strong holds"],"31":["six requirements","R1","R2","R3","R4","R5","R6","met","partly met","90.4 percent","not significant yet","23 of 25","no false change","two minutes"],"32":["one person","hand state","20 percent","PL muscle","No deaf user","Arabic subtitles","enclosure","sleeve","magnetometer","More participants","deaf users"],"33":["sleeve","pod","our own PCB","three boards","ADS131M04","24 bits","ESP32-S3","only processor","EMG front end","three channels","USB-C","battery charger","flex cables","54 by 38 millimetres","four layers"],"34":["pod","snaps on the sleeve","dry pads","FCR and the PL","IMU","comes off","wash"],"35":["Thank you","questions"]};
+const SK='gestalk_presenter_notes_v1';
+let st=null,lastSeen=0,editing=false,fs=+(localStorage.getItem('gtpFs2')||34),ED={};
+try{ED=JSON.parse(localStorage.getItem(SK)||'{}')||{}}catch(e){ED={}}
+function deck(){return window.opener&&!window.opener.closed?window.opener:null}
+function send(m){const d=deck();if(d)try{d.postMessage(Object.assign({gtp:1},m),'*')}catch(e){}}
+function setFs(v){fs=Math.max(18,Math.min(64,v));document.documentElement.style.setProperty('--fs',fs+'px');try{localStorage.setItem('gtpFs2',fs)}catch(e){}}
+setFs(fs);
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// original note -> same text with **stars** around the key words
+function autoMark(text,i){const w=(KW[i+1]||[]).slice().sort((a,b)=>b.length-a.length);if(!w.length)return text;
+  const re=new RegExp('(?<![A-Za-z0-9*])('+w.map(reEsc).join('|')+')(?![A-Za-z0-9*])','g');return text.replace(re,'**$1**')}
+function marked(i){return (ED[i]!=null)?ED[i]:autoMark(st.notes[i]||'',i)}
+// "30 s · end by 0:25." at the start goes to the yellow tag
+function splitTime(t){const m=t.match(/^\s*(\d[^·\n]{0,14}·[^.\n]{0,40}\.)\s*/);return m?[m[1].replace(/\.$/,''),t.slice(m[0].length)]:['',t]}
+function toHtml(t){
+  return t.split(/(?=Click:)/).map(p=>{let h=esc(p.trim());if(!h)return'';
+    h=h.replace(/\*\*([^*]+)\*\*/g,'<mark>$1</mark>')
+       .replace(/^Click:\s*/,'<span class="click">CLICK</span>')
+       .replace(/\(([^()]{3,})\)/g,'<span class="dir">$1</span>');
+    return '<p>'+h+'</p>'}).join('')}
+function render(){if(!st||editing)return;const i=st.cur;
+  $('slide').textContent='Slide '+String(i+1).padStart(2,'0')+' / '+String(st.total).padStart(2,'0');
+  $('step').textContent=st.nb?('step '+st.bi+' / '+st.nb):'';
+  const [tm,body]=splitTime(marked(i));$('time').textContent=tm;
+  $('note').innerHTML=body.trim()?toHtml(body):'<span id="wait">(no note on this slide)</span>';
+  $('edited').style.display=ED[i]!=null?'inline-block':'none';
+  if(i+1<st.total){const [t2,b2]=splitTime(marked(i+1));$('next').innerHTML=(t2?'<p style="color:#fbbf24;font:700 15px var(--mono)">'+esc(t2)+'</p>':'')+toHtml(b2)}else $('next').textContent='End of the presentation.';
+  $('bar').firstElementChild.style.width=((i+1)/st.total*100)+'%';
+  $('cur').scrollTop=0}
+addEventListener('message',e=>{const m=e.data;if(!m||m.gtp!==1||m.t!=='state')return;const moved=!st||st.cur!==m.cur||st.bi!==m.bi;st=m;lastSeen=Date.now();if(moved||!editing)render()});
+setInterval(()=>{const ok=st&&Date.now()-lastSeen<3000&&deck();$('status').textContent=ok?'connected':'waiting for the deck';$('status').classList.toggle('ok',!!ok)},500);
+setInterval(()=>send({t:'hello'}),1500);
+// editing
+function save(){try{localStorage.setItem(SK,JSON.stringify(ED))}catch(e){alert('Could not save in this browser.')}}
+function openEdit(){if(!st)return;editing=true;document.body.classList.add('editing');$('ta').value=marked(st.cur);$('ta').focus()}
+function closeEdit(){editing=false;document.body.classList.remove('editing');render()}
+$('bEdit').onclick=openEdit;
+$('bCancel').onclick=closeEdit;
+$('bSave').onclick=()=>{ED[st.cur]=$('ta').value;save();closeEdit()};
+$('bOrig').onclick=()=>{if(!confirm('Go back to the original note of this slide?'))return;delete ED[st.cur];save();closeEdit()};
+$('bExport').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(ED,null,1)],{type:'application/json'}));a.download='gestalk_notes.json';a.click()};
+$('bImport').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(typeof o!=='object')throw 0;ED=o;save();render();alert('Notes loaded: '+Object.keys(o).length+' edited slide(s).')}catch(err){alert('This file is not a notes file.')}e.target.value=''};
+addEventListener('keydown',e=>{
+  if(editing){if(e.key==='Escape')closeEdit();else if(e.key==='s'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('bSave').click()}return}
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();send({t:'next'})}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();send({t:'prev'})}
+  else if(e.key==='Home'){e.preventDefault();send({t:'go',n:0})}
+  else if(e.key==='End'&&st){e.preventDefault();send({t:'go',n:st.total-1})}
+  else if(e.key==='e'||e.key==='E'){e.preventDefault();openEdit()}});
+$('bNext').onclick=()=>send({t:'next'});$('bPrev').onclick=()=>send({t:'prev'});
+$('bSmall').onclick=()=>setFs(fs-2);$('bBig').onclick=()=>setFs(fs+2);
+send({t:'hello'});
+</script>
+</body>
+</html>

@@ -1042,6 +1042,16 @@ async function cast(){
 })();
 // live IMU hook for the next step: call window.nidhamIMU(x, y, z, w) with the wrist rotation since recentre
 window.nidhamIMU=(x,y,z,w)=>{window.__imu={q:[x,y,z,w],t:performance.now()}};
+// presenter view: P opens it on the laptop screen; this deck stays clean on the projector (Win+P > Extend)
+let pvW=null,pvLast='';
+function pvSend(force){if(!pvW||pvW.closed)return;const k=cur+':'+bi;if(!force&&k===pvLast)return;pvLast=k;
+  try{pvW.postMessage({gtp:1,t:'state',cur,bi,nb:builds(S[cur]).length,total:S.length,notes:S.map(s=>s.dataset.note||'')},'*')}catch(e){}}
+addEventListener('message',e=>{const m=e.data;if(!m||m.gtp!==1||m.t==='state')return;pvW=e.source;
+  if(m.t==='hello')pvSend(true);else if(m.t==='next')step(next);else if(m.t==='prev')step(prev);
+  else if(m.t==='go'){const n=Math.max(0,Math.min(S.length-1,m.n|0));if(n!==cur)show(n,n<cur)}});
+addEventListener('keydown',e=>{if((e.key==='p'||e.key==='P')&&!e.ctrlKey&&!e.metaKey){
+  const u=new URL('presenter.html',location.href).href;pvW=window.open(u,'gestalk_presenter','width=1280,height=800');pvLast='';setTimeout(()=>pvSend(true),800)}});
+setInterval(()=>pvSend(false),150);
 const h=parseInt(location.hash.slice(1),10);show(isNaN(h)?0:h-1);
 }
 </script>

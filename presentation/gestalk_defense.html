@@ -171,19 +171,18 @@ body{background:radial-gradient(80% 70% at 68% 40%,#FFFFFF 0%,#EEF2F6 55%,#E4E9E
 <style>
 .q{font:600 46px/1.28 var(--disp);letter-spacing:-.01em;color:var(--ink);max-width:1150px;margin:40px 0 0}
 .q b{color:var(--e1)}
-.drift{position:absolute;left:140px;bottom:130px;display:flex;align-items:center;gap:16px}
+.drift{position:absolute;left:140px;right:140px;bottom:130px;display:flex;flex-wrap:wrap;align-items:center;gap:0 16px}.drift .chip{white-space:nowrap;margin:0}.drift .brk{flex-basis:100%;height:18px}
 .drift .to{font:700 40px var(--disp);color:var(--mut);margin:0 6px}
 </style>
-<section data-verb="Exploring" class="sl" data-s='{"cam":"teaser","pose":"loop"}' data-note="40 s · end by 1:58. The problem. Most gesture systems are calibrated once, and then used as if the signals stay the same. They do not. On the EMG side, the electrodes move on the skin, sweat changes the contact and the muscles get tired. On the IMU side, your posture changes and you start to do the movements a bit differently. So the accuracy drops, and the user has to calibrate again. That is the question of my project. To be clear: the decoder that adapts works on the IMU movements. For the EMG, I look at fatigue.">
+<section data-verb="Exploring" class="sl" data-s='{"cam":"teaser","pose":"loop"}' data-note="40 s · end by 1:58. The problem. Most gesture systems are calibrated once, and then used as if the signals stay the same. They do not. On the EMG side, the muscles get tired. On the IMU side, your posture changes and you start to do the movements a bit differently. So the accuracy drops, and the user has to calibrate again. That is the question of my project.">
 <p class="kick"><span class="num" style="--c:var(--e1)">1</span>Exploring</p>
 <h2 class="t" data-split>Calibration does not last.</h2>
 <span class="bar"></span>
 <p class="q r" style="--d:700">Can a band with <b>two EMG channels and one IMU</b> give reliable hands-free commands over a long session, and is <b>muscle fatigue</b> a risk for these commands?</p>
 <div class="drift">
-<p class="chip r" style="--d:1000;--c:var(--e1)"><i></i>Electrodes move</p>
-<p class="chip r" style="--d:1200;--c:var(--e2)"><i></i>Skin sweats</p>
-<p class="chip r" style="--d:1400;--c:var(--imu)"><i></i>Muscles tire</p>
-<p class="chip r" style="--d:1600;--c:var(--x)"><i></i>So accuracy drops, and you calibrate again</p>
+<p class="chip r" style="--d:1000;--c:var(--e1)"><i></i>Muscles tire</p>
+<p class="chip r" style="--d:1200;--c:var(--imu)"><i></i>Posture and movements change</p>
+<p class="chip r" style="--d:1400;--c:var(--x)"><i></i>So accuracy drops, and you calibrate again</p>
 </div>
 </section>
 
@@ -510,7 +509,7 @@ body{background:radial-gradient(80% 70% at 68% 40%,#FFFFFF 0%,#EEF2F6 55%,#E4E9E
 .cmp span{color:var(--mut);font-size:18px}
 .cmp b{font:700 34px var(--disp)}
 </style>
-<section data-verb="Adapting" class="sl" data-s='{"cam":"res","pose":"loop"}' data-note="1 min 20 · end by 12:35. This is the main part of the project: a decoder that follows its user. While you use it, your posture changes and you do the movements a bit differently, so a static decoder falls behind. This works on the IMU movements, not on the EMG. After each sure movement, with a probability of at least 0.90, the adaptive decoder moves the class mean a little towards the new movement, with a step of 0.10. So it remembers about the last ten commands of each class. In control terms, it is recursive estimation with a forgetting factor. I showed that its lag stays small: if the signal drifts by r per command, it stays 9 r behind, while the error of the static decoder keeps growing. On the animation, the grey static gate stays where it was and starts to reject, and the green one follows. Click: on the rig, both decoders saw exactly the same movements. Over 13 tests in 25 minutes, the adaptive one got 1.30 bits per second against 1.26, and it rejected fewer movements, 46 against 64. With only one participant this is not yet significant, p is 0.08.">
+<section data-verb="Adapting" class="sl" data-s='{"cam":"res","pose":"loop"}' data-note="1 min 20 · end by 12:35. This is the main part of the project: a decoder that follows its user. While you use it, your posture changes and you do the movements a bit differently, so a static decoder falls behind. I made it adapt on the IMU only, and here is why. From the EMG I only need the hand state: relaxed, pinch or fist. To adapt on the EMG too, I would need more channels, so the EMG could tell the arm movements apart, not only the hand state. After each sure movement, with a probability of at least 0.90, the adaptive decoder moves the class mean a little towards the new movement, with a step of 0.10. So it remembers about the last ten commands of each class. In control terms, it is recursive estimation with a forgetting factor. I showed that its lag stays small: if the signal drifts by r per command, it stays 9 r behind, while the error of the static decoder keeps growing. On the animation, the grey static gate stays where it was and starts to reject, and the green one follows. Click: on the rig, both decoders saw exactly the same movements. Over 13 tests in 25 minutes, the adaptive one got 1.30 bits per second against 1.26, and it rejected fewer movements, 46 against 64. With only one participant this is not yet significant, p is 0.08.">
 <p class="kick"><span class="num" style="--c:#7B61C9">5</span>Adapting</p>
 <h2 class="t" data-split>A decoder that follows its user.</h2>
 <span class="bar"></span>

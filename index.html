@@ -505,7 +505,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2BC49A" stroke-width="2" aria-hidden="true"><path d="M4 12h4l3-7 3 14 3-7h3"/></svg>
             <h3>How it works</h3>
             <ol class="steps">
-              <li><span><b style="color:var(--ink)">Sense</b> · EMG + IMU at 1000 Hz</span></li>
+              <li><span><b style="color:var(--ink)">Sense</b> · EMG + IMU at 2000 Hz</span></li>
               <li><span><b style="color:var(--ink)">Decode</b> · the model finds the gesture</span></li>
               <li><span><b style="color:var(--ink)">Act</b> · one command: word, slide, click</span></li>
             </ol>
@@ -518,7 +518,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
           <p class="kick">01 · Sensing</p>
           <h2>Two muscles, read live.</h2>
           <p>Two MyoWare 2.0 sensors sit on the inner forearm, one over the palmaris longus (PL), one over the flexor carpi radialis (FCR). They feel the tiny electrical signal of each contraction.</p>
-          <div class="stat"><div><b style="color:var(--emg1)">2</b><span>EMG channels</span></div><div><b>1000 Hz</b><span>sampling</span></div></div>
+          <div class="stat"><div><b style="color:var(--emg1)">2</b><span>EMG channels</span></div><div><b>2000 Hz</b><span>sampling</span></div></div>
         </div>
       </div>
       <div class="sec right" id="s2" data-k="3">
@@ -586,7 +586,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
         <div class="kv">
           <span class="muted">EMG:</span><span>2 channels (PL, FCR)</span>
           <span class="muted">IMU:</span><span>1 unit (LSM9DS1, 9-DOF)</span>
-          <span class="muted">fs:</span><span>1000 Hz</span>
+          <span class="muted">fs:</span><span>2000 Hz</span>
           <span class="muted">MCU:</span><span>Teensy 4.1 + ESP32</span>
         </div>
       </fieldset>
@@ -912,7 +912,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
 
     <fieldset class="panel" id="nidham">
       <legend>GesTalk - EMG + IMU fatigue detection</legend>
-      <p>Muscle-fatigue detection from surface EMG combined with IMU motion data, streamed from a 2-EMG + 1-IMU rig at 1000 Hz.</p>
+      <p>Muscle-fatigue detection from surface EMG combined with IMU motion data, streamed from a 2-EMG + 1-IMU rig at 2000 Hz.</p>
       <p><a href="app/">Open the GesTalk app</a> - live EMG/IMU view and session history on your phone (same login as this site). On iPhone: open it in Safari, then Share &rarr; Add to Home Screen.</p>
     </fieldset>
 
@@ -1087,7 +1087,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
 
   const now = new Date(), pad = n => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const bannerTxt = `root@teensy:~$ ./portfolio --emg 2 --imu 1 --fs 1000   // ${stamp}`;
+  const bannerTxt = `root@teensy:~$ ./portfolio --emg 2 --imu 1 --fs 2000   // ${stamp}`;
   type($('banner'), bannerTxt, () => { $('banner').innerHTML = bannerTxt.replace(/&/g,'&amp;').replace(/</g,'&lt;') + ' <span class="cursor">█</span>'; });
 
   /* ---------- log ---------- */
@@ -1095,7 +1095,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     const t = new Date(), line = `[${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}] ${msg}\n`;
     $('log').textContent += line; $('log').scrollTop = 1e9;
   }
-  log('rig: EMG(2) + IMU(1) @ 1000 Hz, shown at 100 Hz - real data only, private');
+  log('rig: EMG(2) + IMU(1) @ 2000 Hz, shown at 100 Hz - real data only, private');
 
   /* ---------- tabs ---------- */
   // Mobile app tab: the iframe loads only the first time the tab is opened

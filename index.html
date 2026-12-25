@@ -57,6 +57,9 @@ input[type=checkbox]{accent-color:var(--emg1);width:16px;height:16px}
 .tab[aria-selected="true"]{color:var(--ink);background:rgba(86,180,233,.14);border-color:rgba(86,180,233,.5)}
 .hbtns{display:flex;gap:8px;align-items:center}
 .hbtns button{min-height:40px}
+@media (min-width:901px){.hbtns button{white-space:nowrap}}
+@media (min-width:1161px) and (max-width:1420px){.tabs{gap:0}.tab{padding:0 9px;font-size:15px}.hbtns{gap:6px}.hbtns button{padding-left:10px;padding-right:10px;font-size:15px}}
+@media (min-width:901px) and (max-width:1160px){#top{flex-wrap:wrap}.tabs{order:3;width:100%;margin:0}.hbtns{margin-left:auto}}
 @media (max-width:900px){
   #top{flex-wrap:wrap;row-gap:6px}
   .tabs{order:3;width:100%;margin:0}
@@ -990,9 +993,9 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     </fieldset>
   </section>
 
-  <!-- ================= Videos (only after login): a small video book - chapters = folders in the private bucket "videos" (migration 010) ================= -->
+  <!-- ================= Videos: a small video book - chapters = folders in the bucket "videos" (migration 010). Open to everybody since migration 011; adding and deleting need the owner's login ================= -->
   <section class="pane" id="videos" role="tabpanel" aria-labelledby="tab-videos">
-    <div class="pagehead"><p class="kick"><span class="num">V</span> Videos</p><h2>The video book.</h2><span class="bar" aria-hidden="true"></span><p>Every video of the project, sorted in chapters. Private: only your account sees them. MP4, WebM or MOV, up to 50 MB each.</p></div>
+    <div class="pagehead"><p class="kick"><span class="num">V</span> Videos</p><h2>The video book.</h2><span class="bar" aria-hidden="true"></span><p>Every video of the project, sorted in chapters.</p></div>
     <div class="vbook">
       <fieldset class="panel vtoc">
         <legend>Contents</legend>
@@ -1010,7 +1013,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
           </div>
         </fieldset>
         <div id="vidList"></div>
-        <fieldset class="panel">
+        <fieldset class="panel" id="vidAdd" hidden>
           <legend>Add a video</legend>
           <div class="vup">
             <input type="file" id="vidFile" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv">
@@ -1018,7 +1021,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
             <button type="button" id="btnVidUp">Upload</button>
             <input type="text" class="newch" id="vidNewCh" placeholder="new chapter name" maxlength="60" hidden>
           </div>
-          <p class="muted" style="margin:8px 0 0;font-size:13px">Tip: start a file or chapter name with a number (01, 02...) to choose its place in the book.</p>
+          <p class="muted" style="margin:8px 0 0;font-size:13px">Tip: start a file or chapter name with a number (01, 02...) to choose its place in the book. MP4, WebM or MOV, up to 50 MB each.</p>
         </fieldset>
       </div>
     </div>
@@ -1482,10 +1485,10 @@ body.turn #top::after{animation:line .8s var(--ease) both}
       log(`logged in: ${user.email} (${role})`);
       $('loginPanel').hidden = true;
       $('remotePanel').hidden = false; $('modeLogin').hidden = true;
-      pollSessions(); loadConvAccount(); presShow(true); vidShow(true);
+      pollSessions(); loadConvAccount(); presShow(true); vidShow();
     } else {
       await closeRoom(false); loadConvAccount();
-      presShow(false); vidShow(false);
+      presShow(false); vidShow();
       await remoteOff(); $('remotePanel').hidden = true; $('modeLogin').hidden = false;
       await shareOff('logged out');
       await watch(''); liveList = []; ddSig = '';
@@ -1591,40 +1594,57 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     log('presentation uploaded: ' + name); $('presFile').value = ''; await presList();
     if (presKind(name) === 'pdf') presOpen(name);
   };
-  /* ---------- Videos tab (17 Dec 2026): only when logged in, PRIVATE bucket 'videos', folder = your user id (migration 010).
+  /* ---------- Videos tab (17 Dec 2026): bucket 'videos', folder = the owner's user id (migration 010).
+     25 Dec 2026: one folder (the public shelf, migration 011) can be read by everybody without login. The owner, logged in, can also add and delete.
+     The bucket's own rules decide who reads what; this page only shows what the server returns.
      Organised like a book: each sub-folder <user id>/<chapter>/ is a chapter; files directly in <user id>/ go to "Other videos".
      Chapters and videos are sorted by name, so "01 ...", "02 ..." choose the order. Played through 1-hour signed links. */
   const VID = 'videos', VID_MAX = 50 * 1024 * 1024, VID_LOOSE = '';
-  let vidBook = [], vidFlat = [], vidCur = -1, vidUrls = {};
+  let vidBook = [], vidFlat = [], vidCur = -1, vidUrls = {}, vidOwner = '', vidSeq = 0, vidHash = location.hash === '#videos';
+  const vidMine = () => !!user && vidOwner === user.id;
   const vidClean = n => n.replace(/[^\w.\- ]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 100);
   const vidTitle = n => n.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-_. ]\s*/, '').replace(/[_]+/g, ' ').trim() || n;
   const vidChTitle = c => c === VID_LOOSE ? 'Other videos' : (c.replace(/^\d+\s*[-_. ]\s*/, '').replace(/_+/g, ' ').trim() || c);
-  const vidPath = v => user.id + '/' + (v.ch === VID_LOOSE ? '' : v.ch + '/') + v.name;
+  const vidPath = v => vidOwner + '/' + (v.ch === VID_LOOSE ? '' : v.ch + '/') + v.name;
   const vidTime = t => !isFinite(t) ? '' : Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0');
   function vidSt(t, c) { $('vidSt').textContent = t; $('vidSt').style.color = c || 'var(--dim)'; }
-  function vidShow(on) {
+  function vidTab(on) {
     $('tab-videos').hidden = !on;
     const opt = $('optVideos');
     if (on && !opt) { const o = new Option('videos', 'videos'); o.id = 'optVideos';
                       $('ddPage').insertBefore(o, $('ddPage').querySelector('option[value="projects"]')); }
     if (!on && opt) opt.remove();
-    if (on) { vidList(); return; }
-    if ($('tab-videos').getAttribute('aria-selected') === 'true') show('about');
+    if (!on && $('tab-videos').getAttribute('aria-selected') === 'true') show('about');
+    if (on && vidHash) show('videos');          // opened with a direct link .../#videos
+    vidHash = false;
+  }
+  function vidShow() {                          // after login and after logout: start clean, then read the book again
     const v = $('vidPlayer'); v.pause(); v.removeAttribute('src'); v.load();
-    $('vidList').textContent = ''; $('vidToc').textContent = ''; $('vidBox').hidden = true; vidSt('-');
-    vidBook = []; vidFlat = []; vidCur = -1; vidUrls = {};
+    $('vidList').textContent = ''; $('vidToc').textContent = ''; $('vidBox').hidden = true; $('vidAdd').hidden = true; vidSt('-');
+    vidBook = []; vidFlat = []; vidCur = -1; vidUrls = {}; vidOwner = '';
+    vidList();
   }
   const vidIsFile = f => f.id && f.name !== '.emptyFolderPlaceholder' && /\.(mp4|webm|mov|mkv)$/i.test(f.name);
   async function vidList() {
-    if (!sb || !user) return;
+    if (!sb) return;
+    const seq = ++vidSeq, me = user ? user.id : '';
     vidSt('loading...');
     const ls = (pre) => sb.storage.from(VID).list(pre, { limit: 500, sortBy: { column: 'name', order: 'asc' } });
-    const { data, error } = await ls(user.id);
-    if (error) { vidSt('could not read your videos: ' + error.message + ' (migration 010 run?)', 'var(--bad)'); return; }
+    // the folders this visitor may read: their own first, else the public shelf
+    const top = await ls('');
+    if (seq !== vidSeq) return;
+    const dirs = (top.data || []).filter(f => !f.id).map(f => f.name);
+    const owner = me && dirs.includes(me) ? me : (dirs[0] || me);
+    if (!owner) { vidTab(false); return; }      // logged out and nothing public
+    vidOwner = owner; vidTab(true); $('vidAdd').hidden = !vidMine();
+    const { data, error } = await ls(owner);
+    if (seq !== vidSeq) return;
+    if (error) { vidSt('could not read the videos: ' + error.message, 'var(--bad)'); return; }
     const root = data || [], book = [];
     const loose = root.filter(vidIsFile);
     const chs = root.filter(f => !f.id).map(f => f.name);          // folders come back without an id
-    const res = await Promise.all(chs.map(c => ls(user.id + '/' + c)));
+    const res = await Promise.all(chs.map(c => ls(owner + '/' + c)));
+    if (seq !== vidSeq) return;
     chs.forEach((c, i) => book.push({ ch: c, files: ((res[i].data) || []).filter(vidIsFile) }));
     if (loose.length) book.push({ ch: VID_LOOSE, files: loose });
     const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -1637,6 +1657,7 @@ body.turn #top::after{animation:line .8s var(--ease) both}
     vidUrls = {};
     if (vidFlat.length) {
       const { data: su } = await sb.storage.from(VID).createSignedUrls(vidFlat.map(vidPath), 3600);
+      if (seq !== vidSeq) return;
       (su || []).forEach(x => { if (x.signedUrl) vidUrls[x.path] = x.signedUrl; });
     }
     vidRender();
@@ -1689,7 +1710,8 @@ body.turn #top::after{animation:line .8s var(--ease) both}
         const me = document.createElement('div'); me.className = 'me';
         const sz = document.createElement('span'); sz.textContent = presSize((f.metadata && f.metadata.size) || 0);
         const mk = (txt, tip, fn) => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = txt; bt.title = tip; bt.setAttribute('aria-label', tip); bt.onclick = fn; return bt; };
-        me.append(sz, mk('\u2193', 'Download', () => vidDownload(k)), mk('\u2715', 'Delete', () => vidDelete(k)));
+        me.append(sz, mk('\u2193', 'Download', () => vidDownload(k)));
+        if (vidMine()) me.append(mk('\u2715', 'Delete', () => vidDelete(k)));
         inf.append(ti, me); card.append(th, inf); grid.append(card);
       });
       sec.append(h, grid); box.append(sec);
